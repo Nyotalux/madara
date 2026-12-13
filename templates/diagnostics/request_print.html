@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ exam_request.reference }} — {{ clinic.name }}{% endblock %}
+
+{% block content %}
+<article class="card print-sheet">
+    <header class="card__header">
+        <div>
+            <h1>{{ clinic.name }}</h1>
+            <p class="muted small">{{ clinic.address }}{% if clinic.city %} — {{ clinic.city }}{% endif %}{% if clinic.display_phone %} · {{ clinic.display_phone }}{% endif %}</p>
+        </div>
+        <div class="muted small">{% translate "Édition le" %} {% now "d/m/Y H:i" %}<br><span class="mono">{{ exam_request.reference }}</span></div>
+    </header>
+
+    <h2>{% if is_lab %}{% translate "Résultats d'analyses" %}{% else %}{% translate "Compte rendu d'imagerie" %}{% endif %}</h2>
+    {% if not exam_request.is_done %}<p class="flag flag--abnormal">{% translate "Document provisoire — résultats non validés" %}</p>{% endif %}
+
+    <div class="sheet-grid">
+        <p><strong>{{ exam_request.patient.display_name }}</strong><br><span class="muted small">{{ exam_request.patient.reference }}</span></p>
+        <p>{% if exam_request.patient.birth_date %}{{ exam_request.patient.birth_date|date:"d/m/Y" }} ({{ exam_request.patient.age_label }}){% endif %}{% if exam_request.patient.gender %}<br>{{ exam_request.patient.get_gender_display }}{% endif %}</p>
+        <p>{% translate "Prescripteur" %} : {{ exam_request.prescriber_name }}<br>{% translate "Demande du" %} {{ exam_request.requested_at|date:"d/m/Y" }}</p>
+    </div>
+    {% if exam_request.clinical_info %}<p class="muted small">{% translate "Renseignements cliniques" %} : {{ exam_request.clinical_info }}</p>{% endif %}
+
+    {% if is_lab %}
+        <table class="table">
+            <thead><tr><th>{% translate "Paramètre" %}</th><th>{% translate "Résultat" %}</th><th>{% translate "Unité" %}</th><th>{% translate "Valeurs normales" %}</th><th></th></tr></thead>
+            <tbody>
+            {% for line in lines %}
+                <tr><th colspan="5">{{ line.label }}</th></tr>
+                {% for result in line.results.all %}
+                <tr>
+                    <td>{{ result.name }}</td>
+                    <td class="{% if result.is_abnormal %}value--abnormal{% endif %}">{{ result.value|default:"—" }}</td>
+                    <td>{{ result.unit }}</td>
+                    <td>{{ result.normal_range }}</td>
+                    <td>{% if result.is_abnormal %}{{ result.get_flag_display }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if exam_request.conclusion %}<div class="sheet-section"><h3>{% translate "Commentaire" %}</h3><p>{{ exam_request.conclusion|linebreaksbr }}</p></div>{% endif %}
+    {% else %}
+        {% for line in lines %}
+            <div class="sheet-section">
+                <h3>{{ line.label }}</h3>
+                <pre class="report-text">{{ line.findings|default:"—" }}</pre>
+                <p><strong>{% translate "Conclusion" %} :</strong> {{ line.conclusion|default:"—"|linebreaksbr }}</p>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="sheet-section">
+        <h3>{% translate "Validation" %}</h3>
+        <p>{% if exam_request.validated_by %}{{ exam_request.validated_by.full_name }} — {{ exam_request.completed_at|date:"d/m/Y H:i" }}{% else %}—{% endif %}</p>
+    </div>
+</article>
+{% endblock %}

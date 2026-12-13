@@ -35,6 +35,17 @@ urlpatterns = [
         name="prescription-create",
     ),
     path(
+        "consultations/<int:pk>/fiche/",
+        views.consultation_sheet,
+        name="consultation-sheet",
+    ),
+    path("consultations/<int:pk>/actes/", views.act_add, name="consultation-act-add"),
+    path(
+        "consultations/actes/<int:pk>/retirer/",
+        views.act_remove,
+        name="consultation-act-remove",
+    ),
+    path(
         "ordonnances/<int:pk>/imprimer/",
         views.prescription_print,
         name="prescription-print",

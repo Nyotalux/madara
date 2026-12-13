@@ -178,6 +178,34 @@
         </section>
 
         <section class="card">
+            <div class="card__header">
+                <h2>{% translate "Examens complémentaires" %}</h2>
+                <span>
+                    <a class="btn btn--ghost btn--sm" href="{% url 'web:lab-request-create' %}?patient={{ patient.pk }}">{% translate "Analyses" %}</a>
+                    <a class="btn btn--ghost btn--sm" href="{% url 'web:imaging-request-create' %}?patient={{ patient.pk }}">{% translate "Imagerie" %}</a>
+                </span>
+            </div>
+            {% if lab_requests or imaging_requests %}
+                <ul class="list">
+                    {% for exam_request in lab_requests %}
+                        <li class="list__item">
+                            <a href="{% url 'web:lab-request-detail' exam_request.pk %}">{{ exam_request.requested_at|date:"d/m/Y" }} — {% translate "Analyses" %} <span class="mono small">{{ exam_request.reference }}</span></a>
+                            {% include "diagnostics/_badge.html" %}
+                        </li>
+                    {% endfor %}
+                    {% for exam_request in imaging_requests %}
+                        <li class="list__item">
+                            <a href="{% url 'web:imaging-request-detail' exam_request.pk %}">{{ exam_request.requested_at|date:"d/m/Y" }} — {% translate "Imagerie" %} <span class="mono small">{{ exam_request.reference }}</span></a>
+                            {% include "diagnostics/_badge.html" %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty">{% translate "Aucun examen demandé." %}</p>
+            {% endif %}
+        </section>
+
+        <section class="card">
             <div class="card__header"><h2>{% translate "Suivi du dossier" %}</h2></div>
             <dl class="details">
                 <dt>{% translate "Référence" %}</dt>

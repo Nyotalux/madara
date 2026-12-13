@@ -1,0 +1,33 @@
+{% load i18n %}
+<section class="card">
+    <div class="card__header"><h2>{% translate "Demande" %}</h2></div>
+    <dl class="details">
+        <dt>{% translate "Patient" %}</dt>
+        <dd><a href="{% url 'web:patient-detail' exam_request.patient.pk %}">{{ exam_request.patient.display_name }}</a>
+            <span class="muted small">{{ exam_request.patient.reference }}{% if exam_request.patient.age_label %} · {{ exam_request.patient.age_label }}{% endif %}{% if exam_request.patient.gender %} · {{ exam_request.patient.get_gender_display }}{% endif %}</span></dd>
+        <dt>{% translate "Prescripteur" %}</dt>
+        <dd>{{ exam_request.prescriber_name }}</dd>
+        {% if exam_request.consultation %}
+            <dt>{% translate "Consultation" %}</dt>
+            <dd><a href="{% url 'web:consultation-detail' exam_request.consultation.pk %}">{{ exam_request.consultation.reference }}</a></dd>
+        {% endif %}
+        <dt>{% translate "Renseignements cliniques" %}</dt>
+        <dd>{{ exam_request.clinical_info|default:"—"|linebreaksbr }}</dd>
+        {% if exam_request.sampled_at %}<dt>{% translate "Prélevée le" %}</dt><dd>{{ exam_request.sampled_at|date:"d/m/Y H:i" }}</dd>{% endif %}
+        {% if exam_request.completed_at %}<dt>{% translate "Validée le" %}</dt><dd>{{ exam_request.completed_at|date:"d/m/Y H:i" }}{% if exam_request.validated_by %} — {{ exam_request.validated_by.full_name }}{% endif %}</dd>{% endif %}
+        {% if exam_request.cancellation_reason %}<dt>{% translate "Motif d'annulation" %}</dt><dd>{{ exam_request.cancellation_reason }}</dd>{% endif %}
+        <dt>{% translate "Montant" %}</dt>
+        <dd>{{ exam_request.total_price|floatformat:2 }}{% if exam_request.is_invoiced %} — <a href="{% url 'web:invoice-detail' exam_request.invoice.pk %}">{{ exam_request.invoice.reference }}</a>{% endif %}</dd>
+        {% if exam_request.notes %}<dt>{% translate "Notes" %}</dt><dd>{{ exam_request.notes|linebreaksbr }}</dd>{% endif %}
+    </dl>
+</section>
+{% if can_cancel %}
+<section class="card">
+    <div class="card__header"><h2>{% translate "Annuler la demande" %}</h2></div>
+    <form method="post" action="{% url 'web:'|add:spec.url|add:'-status' exam_request.pk 'CANCELLED' %}">
+        {% csrf_token %}
+        {% include "includes/field.html" with field=cancel_form.reason %}
+        <button type="submit" class="btn btn--ghost btn--sm">{% translate "Annuler la demande" %}</button>
+    </form>
+</section>
+{% endif %}

@@ -3,8 +3,15 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f766e">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <script>
+        // Appliqué avant l'affichage : évite le « saut » du menu réduit.
+        if (localStorage.getItem("madara-sidebar") === "collapsed") {
+            document.documentElement.classList.add("sidebar-collapsed");
+        }
+    </script>
     <script src="{% static 'js/htmx.min.js' %}" defer></script>
     {% if user.is_authenticated and webpush_public_key %}
         <script src="{% static 'js/notifications.js' %}" defer
@@ -12,176 +19,133 @@
                 data-subscribe="{% url 'webpush-subscriptions' %}"></script>
     {% endif %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-<a class="skip-link" href="#contenu">Aller au contenu</a>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% if user.is_authenticated %}has-shell{% else %}is-public{% endif %}">
+<a class="skip-link" href="#contenu">{% translate "Aller au contenu" %}</a>
+{% include "includes/icons.html" %}
 
-<header class="topbar odoo-topbar">
-    <div class="topbar__left-group">
-        <button type="button" class="odoo-app-toggle" onclick="toggleOdooLauncher()" title="{% translate 'Menu des applications' %}">
-            <span class="odoo-grid-icon">∷∷∷</span>
-        </button>
-        <div class="topbar__brand">
-            <span class="brand-mark" aria-hidden="true">✚</span>
-            <span class="brand-name">Madara <small style="opacity:.8; font-size:.65em; font-weight:normal;">ERP</small></span>
-        </div>
-    </div>
+{% if user.is_authenticated %}
+<div class="shell">
+    {% include "includes/sidebar.html" %}
+    <div class="sidebar-backdrop" data-sidebar-close></div>
 
-    <nav class="topbar__nav" aria-label="Navigation principale">
-        <a href="{% url 'web:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
-            {% translate "Tableau de bord" %}
-        </a>
-        {% if current_clinic %}
-            <a href="{% url 'web:patient-list' %}" class="{% if 'patient' in request.resolver_match.url_name or 'medical' in request.resolver_match.url_name %}is-active{% endif %}">
-                {% translate "Patients" %}
-            </a>
-            <a href="{% url 'web:agenda' %}" class="{% if 'agenda' in request.resolver_match.url_name or 'appointment' in request.resolver_match.url_name or 'waiting' in request.resolver_match.url_name %}is-active{% endif %}">
-                {% translate "Rendez-vous" %}
-            </a>
-            <a href="{% url 'web:consultation-list' %}" class="{% if 'consultation' in request.resolver_match.url_name or 'prescription' in request.resolver_match.url_name %}is-active{% endif %}">
-                {% translate "Consultations" %}
-            </a>
-            <a href="{% url 'web:staff-list' %}" class="{% if 'staff' in request.resolver_match.url_name %}is-active{% endif %}">
-                {% translate "Personnel" %}
-            </a>
-            <a href="{% url 'web:notification-list' %}" class="{% if 'notification' in request.resolver_match.url_name %}is-active{% endif %}">
-                {% translate "Notifications" %}
-            </a>
-            {% if current_membership and current_membership.role != 'DOCTOR' and current_membership.role != 'NURSE' %}
-                <a href="{% url 'web:invoice-list' %}" class="{% if 'invoice' in request.resolver_match.url_name or 'payment' in request.resolver_match.url_name %}is-active{% endif %}">
-                    {% translate "Facturation" %}
-                </a>
-                <a href="{% url 'web:product-list' %}" class="{% if 'product' in request.resolver_match.url_name or 'movement' in request.resolver_match.url_name %}is-active{% endif %}">
-                    {% translate "Stock" %}
-                </a>
-                {% if current_membership.role == 'ADMIN' or current_membership.role == 'ACCOUNTANT' %}
-                    <a href="{% url 'web:payroll-home' %}" class="{% if 'payroll' in request.resolver_match.url_name or 'payslip' in request.resolver_match.url_name or 'bonus' in request.resolver_match.url_name or 'period' in request.resolver_match.url_name %}is-active{% endif %}">
-                        {% translate "Salaires" %}
-                    </a>
-                {% endif %}
-            {% endif %}
-        {% endif %}
-    </nav>
+    <div class="shell__main">
+        <header class="topbar">
+            <button type="button" class="icon-btn topbar__menu" data-sidebar-open aria-label="{% translate 'Ouvrir le menu' %}" aria-controls="sidebar">
+                <svg class="icon"><use href="#i-menu"></use></svg>
+            </button>
 
-    <div class="topbar__right">
-        {% if available_clinics|length > 1 %}
-            <form method="post" action="{% url 'web:switch-clinic' %}" class="clinic-switch">
-                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <label class="visually-hidden" for="clinic-select">{% translate "Clinique" %}</label>
-                <select name="clinic" id="clinic-select" onchange="this.form.submit()">
-                    {% for clinic in available_clinics %}
-                        <option value="{{ clinic.pk }}" {% if clinic == current_clinic %}selected{% endif %}>
-                            {{ clinic.name }}
-                        </option>
-                    {% endfor %}
-                </select>
-                <noscript><button type="submit" class="btn btn--ghost btn--sm">{% translate "Changer" %}</button></noscript>
-            </form>
-        {% elif current_clinic %}
-            <span class="clinic-chip">{{ current_clinic.name }}</span>
-        {% endif %}
-
-        {% if unread_notifications %}
-            <span class="badge badge--alert" title="{% translate 'Notifications non lues' %}">{{ unread_notifications }}</span>
-        {% endif %}
-
-        {% if user.is_authenticated %}
-            <div class="user-menu">
-                <a href="{% url 'web:profile' %}" class="user-menu__name">{{ user.full_name|default:user.email }}</a>
-                <span class="user-menu__role">{{ current_role|default:"" }}</span>
-                <form method="post" action="{% url 'web:logout' %}" class="d-inline">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn--ghost btn--sm">{% translate "Déconnexion" %}</button>
+            {% if current_clinic and current_membership.role != 'ACCOUNTANT' %}
+                <form class="topbar__search" method="get" action="{% url 'web:patient-list' %}" role="search">
+                    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                    <label class="visually-hidden" for="topbar-search">{% translate "Rechercher un patient" %}</label>
+                    <input type="search" id="topbar-search" name="q" placeholder="{% translate 'Rechercher un patient (nom, CIN, référence…)' %}" value="{% if 'patient' in request.resolver_match.url_name %}{{ request.GET.q|default:'' }}{% endif %}">
+                    <kbd class="topbar__kbd" aria-hidden="true">/</kbd>
                 </form>
-            </div>
-        {% endif %}
-    </div>
-</header>
-
-<!-- Odoo App Switcher Launcher Modal / Drawer -->
-<div id="odoo-launcher" class="odoo-launcher" style="display: none;" onclick="if(event.target === this) toggleOdooLauncher();">
-    <div class="odoo-launcher__content">
-        <div class="odoo-launcher__header">
-            <h3>{% translate "Applications Madara ERP" %}</h3>
-            <button type="button" class="btn btn--ghost btn--sm" onclick="toggleOdooLauncher()">✕</button>
-        </div>
-        <div class="odoo-app-grid">
-            <a href="{% url 'web:dashboard' %}" class="odoo-app-tile">
-                <span class="odoo-app-icon">📊</span>
-                <span class="odoo-app-title">{% translate "Tableau de bord" %}</span>
-            </a>
-            {% if current_clinic %}
-                <a href="{% url 'web:patient-list' %}" class="odoo-app-tile">
-                    <span class="odoo-app-icon">👥</span>
-                    <span class="odoo-app-title">{% translate "Patients" %}</span>
-                </a>
-                <a href="{% url 'web:agenda' %}" class="odoo-app-tile">
-                    <span class="odoo-app-icon">📅</span>
-                    <span class="odoo-app-title">{% translate "Agenda & RDV" %}</span>
-                </a>
-                <a href="{% url 'web:consultation-list' %}" class="odoo-app-tile">
-                    <span class="odoo-app-icon">🩺</span>
-                    <span class="odoo-app-title">{% translate "Consultations" %}</span>
-                </a>
-                <a href="{% url 'web:staff-list' %}" class="odoo-app-tile">
-                    <span class="odoo-app-icon">👔</span>
-                    <span class="odoo-app-title">{% translate "Personnel" %}</span>
-                </a>
-                <a href="{% url 'web:notification-list' %}" class="odoo-app-tile">
-                    <span class="odoo-app-icon">🔔</span>
-                    <span class="odoo-app-title">{% translate "Notifications" %}</span>
-                </a>
-                {% if current_membership and current_membership.role != 'DOCTOR' and current_membership.role != 'NURSE' %}
-                    <a href="{% url 'web:invoice-list' %}" class="odoo-app-tile">
-                        <span class="odoo-app-icon">💶</span>
-                        <span class="odoo-app-title">{% translate "Facturation" %}</span>
-                    </a>
-                    <a href="{% url 'web:product-list' %}" class="odoo-app-tile">
-                        <span class="odoo-app-icon">📦</span>
-                        <span class="odoo-app-title">{% translate "Stock" %}</span>
-                    </a>
-                    {% if current_membership.role == 'ADMIN' or current_membership.role == 'ACCOUNTANT' %}
-                        <a href="{% url 'web:payroll-home' %}" class="odoo-app-tile">
-                            <span class="odoo-app-icon">💰</span>
-                            <span class="odoo-app-title">{% translate "Salaires & Paie" %}</span>
-                        </a>
-                    {% endif %}
-                {% endif %}
-                <a href="{% url 'web:reporting' %}" class="odoo-app-tile">
-                    <span class="odoo-app-icon">📈</span>
-                    <span class="odoo-app-title">{% translate "Rapports" %}</span>
-                </a>
+            {% else %}
+                <div class="topbar__spacer"></div>
             {% endif %}
-        </div>
+
+            <div class="topbar__right">
+                {% if available_clinics|length > 1 %}
+                    <form method="post" action="{% url 'web:switch-clinic' %}" class="clinic-switch">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <svg class="icon" aria-hidden="true"><use href="#i-building"></use></svg>
+                        <label class="visually-hidden" for="clinic-select">{% translate "Clinique" %}</label>
+                        <select name="clinic" id="clinic-select" onchange="this.form.submit()">
+                            {% for clinic in available_clinics %}
+                                <option value="{{ clinic.pk }}" {% if clinic == current_clinic %}selected{% endif %}>{{ clinic.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <noscript><button type="submit" class="btn btn--ghost btn--sm">{% translate "Changer" %}</button></noscript>
+                    </form>
+                {% elif current_clinic %}
+                    <span class="clinic-chip"><svg class="icon" aria-hidden="true"><use href="#i-building"></use></svg>{{ current_clinic.name }}</span>
+                {% endif %}
+
+                {% if current_clinic %}
+                    <a href="{% url 'web:notification-list' %}" class="icon-btn topbar__bell" aria-label="{% translate 'Notifications' %}{% if unread_notifications %} ({{ unread_notifications }}){% endif %}">
+                        <svg class="icon"><use href="#i-bell"></use></svg>
+                        {% if unread_notifications %}<span class="dot-count">{{ unread_notifications|stringformat:"d" }}</span>{% endif %}
+                    </a>
+                {% endif %}
+
+                <details class="user-menu">
+                    <summary aria-label="{% translate 'Menu utilisateur' %}">
+                        <span class="avatar" aria-hidden="true">{{ user.first_name|first|upper }}{{ user.last_name|first|upper|default:"" }}{% if not user.first_name and not user.last_name %}{{ user.email|first|upper }}{% endif %}</span>
+                        <span class="user-menu__who">
+                            <span class="user-menu__name">{{ user.full_name|default:user.email }}</span>
+                            <span class="user-menu__role">{{ current_role|default:"" }}</span>
+                        </span>
+                        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-chevron"></use></svg>
+                    </summary>
+                    <div class="user-menu__panel">
+                        <p class="user-menu__email">{{ user.email }}</p>
+                        <a href="{% url 'web:profile' %}" class="user-menu__item"><svg class="icon"><use href="#i-user"></use></svg>{% translate "Mon profil" %}</a>
+                        <form method="post" action="{% url 'web:logout' %}">
+                            {% csrf_token %}
+                            <button type="submit" class="user-menu__item"><svg class="icon"><use href="#i-logout"></use></svg>{% translate "Déconnexion" %}</button>
+                        </form>
+                    </div>
+                </details>
+            </div>
+        </header>
+
+{% else %}
+<div class="public">
+    <a href="{% url 'web:login' %}" class="brand brand--public">
+        <span class="brand__mark" aria-hidden="true"><svg class="icon"><use href="#i-cross"></use></svg></span>
+        <span class="brand__name">{{ app_name }}</span>
+    </a>
+{% endif %}
+
+        {% include "includes/messages.html" %}
+
+        <main id="contenu" class="{% if user.is_authenticated %}page{% else %}public__body{% endif %}">
+            {% block content %}{% endblock %}
+        </main>
+
+{% if user.is_authenticated %}
     </div>
 </div>
 
 <script>
-function toggleOdooLauncher() {
-    const launcher = document.getElementById('odoo-launcher');
-    if (launcher.style.display === 'none' || !launcher.style.display) {
-        launcher.style.display = 'flex';
-    } else {
-        launcher.style.display = 'none';
-    }
-}
+(function () {
+    var root = document.documentElement;
+    var body = document.body;
+    document.addEventListener("click", function (event) {
+        if (event.target.closest("[data-sidebar-open]")) { body.classList.add("sidebar-open"); }
+        else if (event.target.closest("[data-sidebar-close]")) { body.classList.remove("sidebar-open"); }
+        else if (event.target.closest("[data-sidebar-collapse]")) {
+            var collapsed = root.classList.toggle("sidebar-collapsed");
+            localStorage.setItem("madara-sidebar", collapsed ? "collapsed" : "expanded");
+        }
+        // Ferme le menu utilisateur au clic à l'extérieur.
+        document.querySelectorAll("details.user-menu[open]").forEach(function (menu) {
+            if (!menu.contains(event.target)) { menu.removeAttribute("open"); }
+        });
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            body.classList.remove("sidebar-open");
+            document.querySelectorAll("details.user-menu[open]").forEach(function (m) { m.removeAttribute("open"); });
+        }
+        // « / » place le curseur dans la recherche patient.
+        var search = document.getElementById("topbar-search");
+        var tag = (event.target.tagName || "").toLowerCase();
+        if (event.key === "/" && search && !["input", "textarea", "select"].includes(tag)) {
+            event.preventDefault();
+            search.focus();
+        }
+    });
+    // Les messages de succès s'effacent d'eux-mêmes.
+    setTimeout(function () {
+        document.querySelectorAll(".flash--success").forEach(function (flash) { flash.classList.add("is-leaving"); });
+    }, 5000);
+})();
 </script>
-
-{% if messages %}
-    <ul class="flash-messages" role="status">
-        {% for message in messages %}
-            <li class="flash flash--{{ message.tags|default:'info' }}">{{ message }}</li>
-        {% endfor %}
-    </ul>
+{% else %}
+</div>
 {% endif %}
-
-<main id="contenu" class="page">
-    {% block content %}{% endblock %}
-</main>
-
-<footer class="footer">
-    <span>{{ app_name }} v{{ app_version }}</span>
-    {% if current_clinic %}<span>· {{ current_clinic.name }}</span>{% endif %}
-    <span>· <a href="{% url 'api-docs' %}" target="_blank" rel="noopener">API</a></span>
-</footer>
 </body>
 </html>

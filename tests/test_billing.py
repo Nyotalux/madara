@@ -447,3 +447,21 @@ class TestApi:
         response = api_client(accountant).get("/api/v1/invoices/")
         assert response.status_code == 200
         assert response.json()["results"] == []
+
+
+def test_invoice_and_payment_forms_render(client, clinic, logged_clinic_admin):
+    """Régression : les deux formulaires chargeaient une bibliothèque absente."""
+    from apps.common.context import clinic_context
+
+    patient = Patient.objects.create(clinic=clinic, first_name="A", last_name="B")
+    with clinic_context(clinic):
+        invoice = services.create_invoice(
+            clinic=clinic,
+            patient=patient,
+            status=Invoice.Status.ISSUED,
+            lines=[{"label": "CS", "quantity": 1, "unit_price": "250"}],
+        )
+    assert client.get(reverse("web:invoice-create")).status_code == 200
+    page = client.get(reverse("web:invoice-payment", args=[invoice.pk]))
+    assert page.status_code == 200
+    assert 'name="amount"' in page.content.decode()

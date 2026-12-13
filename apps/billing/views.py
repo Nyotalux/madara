@@ -13,10 +13,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Q, Sum
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.catalog.services import price_list
 from apps.common.decorators import require_clinic, require_roles
 from apps.common.pagination import paginate
 
@@ -35,6 +37,8 @@ from .services import (
     cancel_invoice,
     create_invoice,
     delete_payment,
+    invoice_consultation,
+    invoice_exam_request,
     issue_invoice,
     overdue_invoices,
     unpaid_invoices,
@@ -185,7 +189,7 @@ def invoice_create(request):
     return render(
         request,
         "billing/invoice_form.html",
-        {"form": form, "formset": formset},
+        {"form": form, "formset": formset, "price_list": price_list(clinic)},
     )
 
 
@@ -307,6 +311,64 @@ def payment_delete(request, pk: int, payment_pk: int):
 
 # ---------------------------------------------------------------------------
 # Aides
+# ---------------------------------------------------------------------------
+# Facturation depuis la consultation ou une demande d'examens
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_clinic
+@require_roles(*BILLING_WRITE_ROLES)
+def invoice_from_consultation(request, pk: int):
+    """Facture brouillon des actes et examens non facturés d'une consultation."""
+    from apps.consultations.models import Consultation
+
+    consultation = get_object_or_404(
+        Consultation.objects.filter(clinic=request.clinic), pk=pk
+    )
+    if request.method != "POST":
+        return redirect("web:consultation-detail", pk=consultation.pk)
+    try:
+        invoice = invoice_consultation(consultation, user=request.user)
+    except ValidationError as error:
+        messages.error(request, _format_error(error))
+        return redirect("web:consultation-detail", pk=consultation.pk)
+    messages.success(
+        request,
+        _("Facture %(reference)s préparée en brouillon : vérifiez-la puis émettez-la.")
+        % {"reference": invoice.reference},
+    )
+    return redirect("web:invoice-detail", pk=invoice.pk)
+
+
+@login_required
+@require_clinic
+@require_roles(*BILLING_WRITE_ROLES)
+def invoice_from_exam(request, kind: str, pk: int):
+    """Facture brouillon d'une demande d'analyses ou d'imagerie."""
+    from apps.diagnostics.views import SPECS
+
+    spec = SPECS.get(kind)
+    if spec is None:
+        raise Http404
+    exam_request = get_object_or_404(
+        spec.model.objects.filter(clinic=request.clinic), pk=pk
+    )
+    if request.method != "POST":
+        return redirect(f"web:{spec.url}-detail", pk=exam_request.pk)
+    try:
+        invoice = invoice_exam_request(exam_request, user=request.user)
+    except ValidationError as error:
+        messages.error(request, _format_error(error))
+        return redirect(f"web:{spec.url}-detail", pk=exam_request.pk)
+    messages.success(
+        request,
+        _("Facture %(reference)s préparée en brouillon : vérifiez-la puis émettez-la.")
+        % {"reference": invoice.reference},
+    )
+    return redirect("web:invoice-detail", pk=invoice.pk)
+
+
 # ---------------------------------------------------------------------------
 
 

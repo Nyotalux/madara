@@ -62,7 +62,14 @@ class InvoiceForm(forms.ModelForm):
 class InvoiceLineForm(forms.Form):
     """Ligne de prestation saisie manuellement (formset dynamique)."""
 
-    label = forms.CharField(label=_("Prestation"), max_length=160, required=False)
+    label = forms.CharField(
+        label=_("Prestation"),
+        max_length=160,
+        required=False,
+        widget=forms.TextInput(
+            attrs={"list": "catalogue-prestations", "data-catalog-label": "1"}
+        ),
+    )
     quantity = forms.DecimalField(
         label=_("Qté"),
         min_value=Decimal("0.01"),

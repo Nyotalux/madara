@@ -65,6 +65,8 @@ INSTALLED_APPS = [
     "apps.billing",
     "apps.inventory",
     "apps.payroll",
+    "apps.catalog",
+    "apps.diagnostics",
     "apps.dashboard",
 ]
 
@@ -151,6 +153,9 @@ LOGOUT_REDIRECT_URL = "web:login"
 # ---------------------------------------------------------------------------
 
 LANGUAGE_CODE = "fr"
+# Interface en français uniquement : un navigateur anglais ne doit pas basculer
+# les dates et formats en anglais au milieu d'écrans français.
+LANGUAGES = [("fr", "Français")]
 TIME_ZONE = env("TIME_ZONE", default="Africa/Casablanca")
 USE_I18N = True
 USE_TZ = True

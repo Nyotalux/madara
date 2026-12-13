@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ exam_request.reference }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include "diagnostics/_header.html" %}
+
+<div class="detail-grid">
+    <div>
+        <form method="post">
+            {% csrf_token %}
+            {% for line in lines %}
+            <section class="card">
+                <div class="card__header">
+                    <h2>{{ line.label }}</h2>
+                    <span class="muted small">{{ line.exam.get_modality_display }}</span>
+                </div>
+                {% if can_enter %}
+                    <div class="field">
+                        <label for="findings-{{ line.pk }}">{% translate "Compte rendu" %}</label>
+                        <textarea name="findings-{{ line.pk }}" id="findings-{{ line.pk }}" rows="8" class="form-control">{% if line.findings %}{{ line.findings }}{% else %}{{ line.exam.report_template }}{% endif %}</textarea>
+                    </div>
+                    <div class="field">
+                        <label for="conclusion-{{ line.pk }}">{% translate "Conclusion" %}</label>
+                        <textarea name="conclusion-{{ line.pk }}" id="conclusion-{{ line.pk }}" rows="2" class="form-control">{{ line.conclusion }}</textarea>
+                    </div>
+                {% else %}
+                    <pre class="report-text">{{ line.findings|default:"—" }}</pre>
+                    <h3>{% translate "Conclusion" %}</h3>
+                    <p><strong>{{ line.conclusion|default:"—"|linebreaksbr }}</strong></p>
+                {% endif %}
+            </section>
+            {% endfor %}
+            {% if can_enter %}
+                <div class="form-actions">
+                    <button type="submit" class="btn" name="action" value="save">{% translate "Enregistrer" %}</button>
+                    <button type="submit" class="btn btn--primary" name="action" value="validate">{% translate "Enregistrer et valider" %}</button>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+    <div>{% include "diagnostics/_aside.html" %}</div>
+</div>
+{% endblock %}

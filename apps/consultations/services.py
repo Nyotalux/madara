@@ -7,6 +7,8 @@ rendez-vous associé.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -14,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.appointments.models import Appointment
 
-from .models import Consultation, Prescription
+from .models import Consultation, ConsultationAct, Prescription
 
 #: Rôles habilités à mener une consultation.
 CONSULTATION_ROLES = ("DOCTOR", "NURSE", "ADMIN")
@@ -173,3 +175,40 @@ def _kind_from_appointment(appointment: Appointment) -> str:
         Appointment.Kind.PROCEDURE: Consultation.Kind.PROCEDURE,
     }
     return mapping.get(appointment.kind, Consultation.Kind.FOLLOW_UP)
+
+
+# ---------------------------------------------------------------------------
+# Actes réalisés
+# ---------------------------------------------------------------------------
+
+
+@transaction.atomic
+def add_act(consultation: Consultation, *, act, quantity=1, user=None) -> ConsultationAct:
+    """Ajoute un acte du catalogue (libellé et tarif recopiés)."""
+    if consultation.status == Consultation.Status.CANCELLED:
+        raise ValidationError(
+            _("Impossible d'ajouter un acte à une consultation annulée.")
+        )
+    if act.clinic_id != consultation.clinic_id or not act.is_active:
+        raise ValidationError(_("Cet acte n'est pas disponible dans cette clinique."))
+    quantity = Decimal(str(quantity or 1))
+    if quantity <= 0:
+        raise ValidationError(_("La quantité doit être strictement positive."))
+    return ConsultationAct.objects.create(
+        consultation=consultation,
+        act=act,
+        label=act.name,
+        quantity=quantity,
+        unit_price=Decimal(str(act.price)),
+    )
+
+
+@transaction.atomic
+def remove_act(performed: ConsultationAct, *, user=None) -> None:
+    """Retire un acte tant qu'il n'est pas facturé."""
+    performed = ConsultationAct.objects.select_related("invoice").get(pk=performed.pk)
+    if performed.is_invoiced:
+        raise ValidationError(
+            _("Cet acte est déjà facturé : annulez d'abord la facture.")
+        )
+    performed.delete()

@@ -1,0 +1,27 @@
+{% load i18n %}
+<header class="page__header">
+    <div>
+        <h1>{{ exam_request.patient.display_name }}</h1>
+        <p class="muted">
+            <span class="mono">{{ exam_request.reference }}</span>
+            · {{ exam_request.requested_at|date:"d/m/Y H:i" }}
+            · {% include "diagnostics/_badge.html" %}
+        </p>
+    </div>
+    <div class="page__actions">
+        <a class="btn btn--ghost" href="{% url 'web:'|add:spec.url|add:'-list' %}">{% translate "Retour" %}</a>
+        <a class="btn" href="{% url 'web:'|add:spec.url|add:'-print' exam_request.pk %}" target="_blank" rel="noopener">{% translate "Imprimer" %}</a>
+        {% if can_sample %}
+            <form method="post" action="{% url 'web:'|add:spec.url|add:'-status' exam_request.pk 'SAMPLED' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn">{% translate "Prélèvement effectué" %}</button>
+            </form>
+        {% endif %}
+        {% if can_invoice %}
+            <form method="post" action="{% url 'web:invoice-from-exam' kind exam_request.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn--primary">{% translate "Facturer" %}</button>
+            </form>
+        {% endif %}
+    </div>
+</header>

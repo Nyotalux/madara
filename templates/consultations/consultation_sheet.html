@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Fiche de consultation" %} {{ consultation.reference }} — {{ clinic.name }}{% endblock %}
+
+{% block content %}
+<article class="card print-sheet">
+    <header class="card__header">
+        <div>
+            <h1>{{ clinic.name }}</h1>
+            <p class="muted small">{{ clinic.address }}{% if clinic.city %} — {{ clinic.city }}{% endif %}{% if clinic.display_phone %} · {{ clinic.display_phone }}{% endif %}</p>
+        </div>
+        <div class="muted small">
+            {% translate "Édition le" %} {% now "d/m/Y H:i" %}<br>
+            <span class="mono">{{ consultation.reference }}</span>
+        </div>
+    </header>
+
+    <h2>{% translate "Fiche de consultation" %}</h2>
+    <p class="muted">
+        {{ consultation.started_at|date:"d/m/Y H:i" }} · {{ consultation.kind_label }}
+        · {% translate "Urgence" %} : {{ consultation.get_urgency_display }}
+        · {{ consultation.get_status_display }}
+    </p>
+
+    <section class="sheet-section">
+        <h3>{% translate "Patient" %}</h3>
+        <div class="sheet-grid">
+            <p><strong>{{ patient.display_name }}</strong><br><span class="mono small">{{ patient.reference }}</span></p>
+            <p>{% if patient.birth_date %}{{ patient.birth_date|date:"d/m/Y" }} ({{ patient.age_label }}){% else %}—{% endif %}{% if patient.gender %}<br>{{ patient.get_gender_display }}{% endif %}</p>
+            <p>{% translate "Groupe sanguin" %} : {{ patient.get_blood_type_display|default:"—" }}<br>{% if patient.insurer %}{{ patient.insurer }}{% if patient.insurance_number %} n° {{ patient.insurance_number }}{% endif %}{% endif %}</p>
+        </div>
+        <div class="sheet-grid">
+            <p><strong>{% translate "Allergies" %}</strong><br>{{ patient.allergies|default:"—"|linebreaksbr }}</p>
+            <p><strong>{% translate "Maladies chroniques" %}</strong><br>{{ patient.chronic_conditions|default:"—"|linebreaksbr }}</p>
+            <p><strong>{% translate "Traitement en cours" %}</strong><br>{{ patient.current_medication|default:"—"|linebreaksbr }}</p>
+        </div>
+    </section>
+
+    <section class="sheet-section">
+        <h3>{% translate "Constantes et mensurations" %}</h3>
+        {% if vitals %}
+            <div class="sheet-grid">
+                {% for vital in vitals %}<p><span class="muted small">{{ vital.label }}</span><br><strong>{{ vital.value }}</strong></p>{% endfor %}
+            </div>
+        {% else %}<p class="muted">—</p>{% endif %}
+    </section>
+
+    <section class="sheet-section">
+        <h3>{% translate "Motif et anamnèse" %}</h3>
+        <p><strong>{% translate "Motif" %} :</strong> {{ consultation.chief_complaint|default:"—" }}</p>
+        <p><strong>{% translate "Histoire de la maladie" %} :</strong><br>{{ consultation.present_illness|default:"—"|linebreaksbr }}</p>
+        <p><strong>{% translate "Antécédents" %} :</strong><br>{{ consultation.history|default:"—"|linebreaksbr }}</p>
+    </section>
+
+    <section class="sheet-section">
+        <h3>{% translate "Examen clinique" %}</h3>
+        <p>{{ consultation.examination|default:"—"|linebreaksbr }}</p>
+    </section>
+
+    <section class="sheet-section">
+        <h3>{% translate "Conclusion" %}</h3>
+        {% if consultation.differential_diagnosis %}<p><strong>{% translate "Diagnostics différentiels" %} :</strong><br>{{ consultation.differential_diagnosis|linebreaksbr }}</p>{% endif %}
+        <p><strong>{% translate "Diagnostic" %} :</strong><br>{{ consultation.diagnosis|default:"—"|linebreaksbr }}</p>
+        <p><strong>{% translate "Conduite à tenir" %} :</strong><br>{{ consultation.treatment|default:"—"|linebreaksbr }}</p>
+        {% if consultation.medical_advice %}<p><strong>{% translate "Conseils au patient" %} :</strong><br>{{ consultation.medical_advice|linebreaksbr }}</p>{% endif %}
+        {% if consultation.follow_up_date %}<p><strong>{% translate "Revoir le" %} :</strong> {{ consultation.follow_up_date|date:"d/m/Y" }}</p>{% endif %}
+    </section>
+
+    {% if lab_requests or imaging_requests %}
+    <section class="sheet-section">
+        <h3>{% translate "Examens complémentaires" %}</h3>
+        <ul>
+            {% for exam_request in lab_requests %}
+                <li>{{ exam_request.reference }} — {% for line in exam_request.lines.all %}{{ line.label }}{% if not forloop.last %}, {% endif %}{% endfor %} ({{ exam_request.get_status_display|lower }})</li>
+            {% endfor %}
+            {% for exam_request in imaging_requests %}
+                <li>{{ exam_request.reference }} — {% for line in exam_request.lines.all %}{{ line.label }}{% if line.conclusion %} : {{ line.conclusion }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %} ({{ exam_request.get_status_display|lower }})</li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if acts %}
+    <section class="sheet-section">
+        <h3>{% translate "Actes réalisés" %}</h3>
+        <ul>{% for performed in acts %}<li>{{ performed.label }}{% if performed.quantity != 1 %} × {{ performed.quantity|floatformat:"-2" }}{% endif %}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+
+    {% if prescriptions %}
+    <section class="sheet-section">
+        <h3>{% translate "Traitement prescrit" %}</h3>
+        <ul>
+            {% for prescription in prescriptions %}
+                {% for item in prescription.items.all %}
+                    <li><strong>{{ item.medication }}</strong>{% if item.dosage %} — {{ item.dosage }}{% endif %}{% if item.frequency %} · {{ item.frequency }}{% endif %}{% if item.duration %} · {{ item.duration }}{% endif %}</li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <section class="sheet-section">
+        <h3>{% translate "Praticien" %}</h3>
+        <p>{{ consultation.practitioner_name }}</p>
+    </section>
+</article>
+{% endblock %}

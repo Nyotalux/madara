@@ -13,9 +13,17 @@
             · {{ consultation.started_at|date:"d/m/Y H:i" }}
             {% if consultation.ended_at %} → {{ consultation.ended_at|date:"H:i" }} ({{ consultation.duration_minutes }} min){% endif %}
             · {% include "consultations/_badge.html" with consultation=consultation %}
+            {% if consultation.is_urgent %}<span class="badge badge--urgent">{{ consultation.get_urgency_display }}</span>{% endif %}
         </p>
     </div>
     <div class="page-header__actions">
+        <a class="btn btn--ghost" href="{% url 'web:consultation-sheet' consultation.pk %}" target="_blank" rel="noopener">{% translate "Fiche de consultation" %}</a>
+        {% if can_invoice %}
+            <form method="post" action="{% url 'web:invoice-from-consultation' consultation.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn">{% translate "Facturer" %}</button>
+            </form>
+        {% endif %}
         {% if consultation.appointment %}
             <a class="btn btn--ghost" href="{% url 'web:appointment-detail' consultation.appointment.pk %}">{% translate "Voir le rendez-vous" %}</a>
         {% endif %}
@@ -38,19 +46,102 @@
             <dl class="details">
                 <dt>{% translate "Motif" %}</dt>
                 <dd>{{ consultation.chief_complaint|default:"—"|linebreaksbr }}</dd>
+                <dt>{% translate "Histoire de la maladie" %}</dt>
+                <dd>{{ consultation.present_illness|default:"—"|linebreaksbr }}</dd>
                 <dt>{% translate "Antécédents / anamnèse" %}</dt>
                 <dd>{{ consultation.history|default:"—"|linebreaksbr }}</dd>
                 <dt>{% translate "Examen clinique" %}</dt>
                 <dd>{{ consultation.examination|default:"—"|linebreaksbr }}</dd>
+                {% if consultation.differential_diagnosis %}
+                    <dt>{% translate "Diagnostics différentiels" %}</dt>
+                    <dd>{{ consultation.differential_diagnosis|linebreaksbr }}</dd>
+                {% endif %}
                 <dt>{% translate "Diagnostic" %}</dt>
                 <dd>{{ consultation.diagnosis|default:"—"|linebreaksbr }}</dd>
                 <dt>{% translate "Conduite à tenir" %}</dt>
                 <dd>{{ consultation.treatment|default:"—"|linebreaksbr }}</dd>
+                {% if consultation.medical_advice %}
+                    <dt>{% translate "Conseils au patient" %}</dt>
+                    <dd>{{ consultation.medical_advice|linebreaksbr }}</dd>
+                {% endif %}
                 <dt>{% translate "Revoir le" %}</dt>
                 <dd>{{ consultation.follow_up_date|date:"d/m/Y"|default:"—" }}</dd>
                 <dt>{% translate "Notes" %}</dt>
                 <dd>{{ consultation.notes|default:"—"|linebreaksbr }}</dd>
             </dl>
+        </section>
+
+        <section class="card" id="examens">
+            <div class="card__header">
+                <h2>{% translate "Examens complémentaires" %}</h2>
+                {% if can_prescribe_exams %}
+                    <span>
+                        <a class="btn btn--small" href="{% url 'web:lab-request-create' %}?consultation={{ consultation.pk }}">{% translate "Analyses" %}</a>
+                        <a class="btn btn--small" href="{% url 'web:imaging-request-create' %}?consultation={{ consultation.pk }}">{% translate "Imagerie" %}</a>
+                    </span>
+                {% endif %}
+            </div>
+            {% if lab_requests or imaging_requests %}
+                <ul class="list">
+                    {% for exam_request in lab_requests %}
+                        <li class="list__item">
+                            <span><a class="mono" href="{% url 'web:lab-request-detail' exam_request.pk %}">{{ exam_request.reference }}</a> — {% for line in exam_request.lines.all %}{{ line.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+                            <span>{% include "diagnostics/_badge.html" %}{% if exam_request.abnormal_count %} <span class="flag flag--abnormal">{% blocktranslate count counter=exam_request.abnormal_count %}1 anomalie{% plural %}{{ counter }} anomalies{% endblocktranslate %}</span>{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                    {% for exam_request in imaging_requests %}
+                        <li class="list__item">
+                            <span><a class="mono" href="{% url 'web:imaging-request-detail' exam_request.pk %}">{{ exam_request.reference }}</a> — {% for line in exam_request.lines.all %}{{ line.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+                            <span>{% include "diagnostics/_badge.html" %}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty">{% translate "Aucun examen demandé." %}</p>
+            {% endif %}
+        </section>
+
+        <section class="card" id="actes">
+            <div class="card__header"><h2>{% translate "Actes réalisés" %}</h2></div>
+            {% if acts %}
+                <table class="table">
+                    <thead><tr><th>{% translate "Acte" %}</th><th>{% translate "Qté" %}</th><th>{% translate "Prix" %}</th><th>{% translate "Total" %}</th><th></th></tr></thead>
+                    <tbody>
+                        {% for performed in acts %}
+                            <tr>
+                                <td>{{ performed.label }}</td>
+                                <td>{{ performed.quantity|floatformat:"-2" }}</td>
+                                <td>{{ performed.unit_price|floatformat:2 }}</td>
+                                <td>{{ performed.line_total|floatformat:2 }}</td>
+                                <td class="table__actions">
+                                    {% if performed.is_invoiced %}
+                                        <span class="badge badge--ok">{% translate "Facturé" %}</span>
+                                    {% elif can_write %}
+                                        <form method="post" action="{% url 'web:consultation-act-remove' performed.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn--ghost btn--sm">{% translate "Retirer" %}</button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty">{% translate "Aucun acte saisi." %}</p>
+            {% endif %}
+            {% if can_write and consultation.status != "CANCELLED" %}
+                {% if act_form.fields.act.queryset.exists %}
+                    <form method="post" action="{% url 'web:consultation-act-add' consultation.pk %}" class="inline-form">
+                        {% csrf_token %}
+                        <div class="field"><label for="{{ act_form.act.id_for_label }}">{{ act_form.act.label }}</label>{{ act_form.act }}</div>
+                        <div class="field"><label for="{{ act_form.quantity.id_for_label }}">{{ act_form.quantity.label }}</label>{{ act_form.quantity }}</div>
+                        <button type="submit" class="btn btn--small">{% translate "Ajouter l'acte" %}</button>
+                    </form>
+                {% else %}
+                    <p class="muted small">{% translate "Aucun acte au catalogue : l'administrateur les ajoute dans « Tarifs »." %}</p>
+                {% endif %}
+            {% endif %}
         </section>
 
         <section class="card">

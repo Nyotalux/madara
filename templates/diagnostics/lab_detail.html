@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ exam_request.reference }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include "diagnostics/_header.html" %}
+
+<div class="detail-grid">
+    <div>
+        <form method="post" class="card">
+            {% csrf_token %}
+            <div class="card__header">
+                <h2>{% translate "Résultats" %}</h2>
+                {% if exam_request.abnormal_count %}<span class="flag flag--abnormal">{% blocktranslate count counter=exam_request.abnormal_count %}1 valeur anormale{% plural %}{{ counter }} valeurs anormales{% endblocktranslate %}</span>{% endif %}
+            </div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>{% translate "Paramètre" %}</th>
+                        <th>{% translate "Résultat" %}</th>
+                        <th>{% translate "Unité" %}</th>
+                        <th>{% translate "Valeurs normales" %}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for line in lines %}
+                        <tr><th colspan="5">{{ line.label }}</th></tr>
+                        {% for result in line.results.all %}
+                        <tr>
+                            <td>{{ result.name }}</td>
+                            <td>
+                                {% if can_enter %}
+                                    <input type="text" name="result-{{ result.pk }}" value="{{ result.value }}" class="form-control" aria-label="{{ result.name }}"{% if result.value_type == "QUALITATIVE" and result.normal_range %} placeholder="{{ result.normal_range }}"{% endif %}>
+                                {% else %}
+                                    <span class="{% if result.is_abnormal %}value--abnormal{% endif %}">{{ result.value|default:"—" }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ result.unit }}</td>
+                            <td>{{ result.normal_range|default:"—" }}</td>
+                            <td>{% if result.flag %}<span class="flag {{ result.flag_css }}">{{ result.get_flag_display }}</span>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div class="field">
+                <label for="id_conclusion">{% translate "Commentaire du biologiste" %}</label>
+                {% if can_enter %}
+                    <textarea name="conclusion" id="id_conclusion" rows="3" class="form-control">{{ exam_request.conclusion }}</textarea>
+                {% else %}
+                    <p>{{ exam_request.conclusion|default:"—"|linebreaksbr }}</p>
+                {% endif %}
+            </div>
+
+            {% if can_enter %}
+                <div class="form-actions">
+                    <button type="submit" class="btn" name="action" value="save">{% translate "Enregistrer" %}</button>
+                    <button type="submit" class="btn btn--primary" name="action" value="validate">{% translate "Enregistrer et valider" %}</button>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+    <div>{% include "diagnostics/_aside.html" %}</div>
+</div>
+{% endblock %}

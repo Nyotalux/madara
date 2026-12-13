@@ -87,6 +87,26 @@ LAST_NAMES = [
 ]
 
 
+def _demo_value(normal_range: str, value_type: str) -> str:
+    """Valeur de démonstration plausible, parfois hors des normes."""
+    import re
+
+    if value_type == "QUALITATIVE":
+        return normal_range if random.random() < 0.85 else "Positif"
+    numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", normal_range)]
+    if not numbers:
+        return "Présent"
+    if len(numbers) >= 2:
+        low, high = numbers[0], numbers[1]
+        value = random.uniform(low * 0.85, high * 1.15)
+    elif normal_range.startswith("<"):
+        value = random.uniform(numbers[0] * 0.4, numbers[0] * 1.2)
+    else:
+        value = random.uniform(numbers[0] * 0.8, numbers[0] * 2)
+    decimals = 0 if max(numbers) >= 100 else 2
+    return f"{value:.{decimals}f}"
+
+
 def _slug(value: str) -> str:
     """Transforme un nom en fragment d'adresse e-mail ("El Amrani" -> "el-amrani")."""
     import unicodedata
@@ -259,6 +279,7 @@ class Command(BaseCommand):
             )
             self._create_medical_records(clinic, patients, consultations)
             self._create_stock(clinic, staff)
+            self._create_catalog_and_exams(clinic, staff, patients, consultations)
             self._create_payroll(clinic, staff)
             self._link_platform_admin(platform, clinic)
             clinics.append((clinic, staff, patients, appointments))
@@ -288,6 +309,10 @@ class Command(BaseCommand):
     def _flush(self):
         # Les consultations et les ordonnances protègent leur praticien (PROTECT) :
         # on les supprime avant les rendez-vous et les cliniques.
+        from apps.diagnostics.models import ImagingRequest, LabRequest
+
+        LabRequest.all_objects.all().hard_delete()
+        ImagingRequest.all_objects.all().hard_delete()
         Consultation.all_objects.all().hard_delete()
         MedicalRecord.all_objects.all().hard_delete()
         AppointmentCancellation.objects.all().delete()
@@ -897,6 +922,269 @@ class Command(BaseCommand):
                     user=receipt_accountant.user if receipt_accountant else None,
                 )
                 product.refresh_from_db()
+
+    # -- Catalogue, laboratoire et imagerie --------------------------------
+
+    SEED_ACTS = [
+        ("CS", "Consultation générale", "CONSULTATION", "250.00", 20),
+        ("CSP", "Consultation spécialisée", "CONSULTATION", "400.00", 30),
+        ("CTRL", "Consultation de contrôle", "CONSULTATION", "150.00", 15),
+        ("ECG", "Électrocardiogramme", "PROCEDURE", "200.00", 15),
+        ("SUT", "Suture de plaie simple", "PROCEDURE", "300.00", 30),
+        ("PANS", "Pansement simple", "NURSING", "80.00", 10),
+        ("INJ", "Injection IM / IV", "NURSING", "50.00", 5),
+        ("NEB", "Séance de nébulisation", "NURSING", "120.00", 20),
+        ("PERF", "Pose de perfusion", "NURSING", "150.00", 20),
+    ]
+
+    #: (code, nom, prélèvement, prix, délai, [(paramètre, unité, type, normales, H, F)])
+    SEED_LAB_TESTS = [
+        (
+            "NFS",
+            "Hémogramme (NFS)",
+            "BLOOD",
+            "120.00",
+            "4 h",
+            [
+                ("Hémoglobine", "g/dL", "QUANTITATIVE", "12-17", "13-17", "12-16"),
+                ("Globules blancs", "10³/µL", "QUANTITATIVE", "4-10", "", ""),
+                ("Plaquettes", "10³/µL", "QUANTITATIVE", "150-400", "", ""),
+                ("Hématocrite", "%", "QUANTITATIVE", "36-54", "40-54", "36-48"),
+            ],
+        ),
+        (
+            "GAJ",
+            "Glycémie à jeun",
+            "BLOOD",
+            "40.00",
+            "2 h",
+            [
+                ("Glycémie", "g/L", "QUANTITATIVE", "0.70-1.10", "", ""),
+            ],
+        ),
+        (
+            "LIP",
+            "Bilan lipidique",
+            "BLOOD",
+            "200.00",
+            "24 h",
+            [
+                ("Cholestérol total", "g/L", "QUANTITATIVE", "<2.00", "", ""),
+                ("HDL-cholestérol", "g/L", "QUANTITATIVE", ">0.40", "", ""),
+                ("LDL-cholestérol", "g/L", "QUANTITATIVE", "<1.60", "", ""),
+                ("Triglycérides", "g/L", "QUANTITATIVE", "<1.50", "", ""),
+            ],
+        ),
+        (
+            "CREA",
+            "Créatininémie",
+            "BLOOD",
+            "60.00",
+            "4 h",
+            [
+                ("Créatinine", "mg/L", "QUANTITATIVE", "5-13", "7-13", "5-11"),
+            ],
+        ),
+        (
+            "CRP",
+            "Protéine C réactive",
+            "BLOOD",
+            "90.00",
+            "2 h",
+            [
+                ("CRP", "mg/L", "QUANTITATIVE", "<6", "", ""),
+            ],
+        ),
+        (
+            "ECBU",
+            "Examen cytobactériologique des urines",
+            "URINE",
+            "150.00",
+            "48 h",
+            [
+                ("Leucocytes", "/mL", "QUANTITATIVE", "<10000", "", ""),
+                ("Culture", "", "QUALITATIVE", "Stérile", "", ""),
+            ],
+        ),
+        (
+            "HCG",
+            "Test de grossesse (β-hCG)",
+            "BLOOD",
+            "100.00",
+            "2 h",
+            [
+                ("β-hCG qualitatif", "", "QUALITATIVE", "Négatif", "", ""),
+            ],
+        ),
+        ("GRS", "Groupage sanguin ABO-Rhésus", "BLOOD", "80.00", "24 h", []),
+    ]
+
+    SEED_IMAGING = [
+        (
+            "RX-TH",
+            "Radiographie thoracique de face",
+            "XRAY",
+            "250.00",
+            "Technique : cliché thoracique de face en inspiration.\n\n"
+            "Résultats :\n- Parenchyme pulmonaire : \n- Silhouette cardiaque : \n"
+            "- Coupoles et culs-de-sac : \n",
+        ),
+        (
+            "ECHO-ABD",
+            "Échographie abdominale",
+            "ULTRASOUND",
+            "400.00",
+            "Technique : échographie abdominale par voie sous-costale.\n\n"
+            "Foie : \nVésicule et voies biliaires : \nPancréas : \nRate : \nReins : \n",
+        ),
+        (
+            "ECHO-PEL",
+            "Échographie pelvienne",
+            "ULTRASOUND",
+            "350.00",
+            "Technique : voie sus-pubienne, vessie en réplétion.\n\n"
+            "Utérus : \nOvaires : \nCul-de-sac de Douglas : \n",
+        ),
+        (
+            "TDM-CER",
+            "Scanner cérébral sans injection",
+            "CT",
+            "1500.00",
+            "Technique : acquisition hélicoïdale sans injection.\n\n"
+            "Parenchyme : \nSystème ventriculaire : \nStructures osseuses : \n",
+        ),
+        ("IRM-GEN", "IRM du genou", "MRI", "2500.00", ""),
+    ]
+
+    def _create_catalog_and_exams(self, clinic, staff, patients, consultations) -> None:
+        """Tarifs de la clinique, actes réalisés et examens de démonstration."""
+        from apps.catalog.models import ImagingExam, LabTest, LabTestParameter, MedicalAct
+        from apps.consultations.services import add_act
+        from apps.diagnostics import services as exam_services
+
+        with clinic_context(clinic):
+            if MedicalAct.all_objects.filter(clinic=clinic).exists():
+                self.stdout.write("  catalogue déjà présent : génération ignorée.")
+                return
+
+            acts = {
+                code: MedicalAct.objects.create(
+                    clinic=clinic,
+                    code=code,
+                    name=name,
+                    category=category,
+                    price=price,
+                    duration_minutes=minutes,
+                )
+                for code, name, category, price, minutes in self.SEED_ACTS
+            }
+            lab_tests = []
+            for code, name, sample, price, delay, parameters in self.SEED_LAB_TESTS:
+                test = LabTest.objects.create(
+                    clinic=clinic,
+                    code=code,
+                    name=name,
+                    sample_type=sample,
+                    price=price,
+                    turnaround=delay,
+                )
+                for order, (label, unit, kind, normal, male, female) in enumerate(
+                    parameters, start=1
+                ):
+                    LabTestParameter.objects.create(
+                        test=test,
+                        sequence=order * 10,
+                        name=label,
+                        unit=unit,
+                        value_type=kind,
+                        normal_range=normal,
+                        normal_range_male=male,
+                        normal_range_female=female,
+                    )
+                lab_tests.append(test)
+            imaging = [
+                ImagingExam.objects.create(
+                    clinic=clinic,
+                    code=code,
+                    name=name,
+                    modality=modality,
+                    price=price,
+                    report_template=template,
+                )
+                for code, name, modality, price, template in self.SEED_IMAGING
+            ]
+
+            lab_count = imaging_count = 0
+            for index, consultation in enumerate(consultations):
+                user = consultation.practitioner.user
+                add_act(consultation, act=acts["CS"], user=user)
+                if index % 4 == 0:
+                    request = exam_services.create_lab_request(
+                        clinic=clinic,
+                        patient=consultation.patient,
+                        consultation=consultation,
+                        tests=random.sample(lab_tests[:6], random.randint(1, 3)),
+                        clinical_info=consultation.chief_complaint,
+                        user=user,
+                    )
+                    self._fill_lab_results(request, user)
+                    lab_count += 1
+                if index % 9 == 0:
+                    request = exam_services.create_imaging_request(
+                        clinic=clinic,
+                        patient=consultation.patient,
+                        consultation=consultation,
+                        exams=[random.choice(imaging[:3])],
+                        clinical_info=consultation.chief_complaint,
+                        user=user,
+                    )
+                    reports = {
+                        line.pk: (
+                            (line.exam.report_template or "") + "\nAspect normal.",
+                            "Examen sans anomalie décelable.",
+                        )
+                        for line in request.lines.select_related("exam")
+                    }
+                    exam_services.record_imaging_reports(request, reports, user=user)
+                    exam_services.validate_imaging_request(request, user=user)
+                    imaging_count += 1
+
+            # File d'attente du jour : demandes à prélever et à réaliser.
+            reception = next(
+                (m for m in staff if m.role == Membership.Role.RECEPTION), None
+            )
+            for patient in patients[:3]:
+                exam_services.create_lab_request(
+                    clinic=clinic,
+                    patient=patient,
+                    tests=[lab_tests[0], lab_tests[4]],
+                    external_prescriber="Dr Externe (cabinet de ville)",
+                    is_urgent=patient is patients[0],
+                    user=reception.user if reception else None,
+                )
+            if patients:
+                exam_services.create_imaging_request(
+                    clinic=clinic,
+                    patient=patients[3 % len(patients)],
+                    exams=[imaging[0]],
+                    external_prescriber="Dr Externe (cabinet de ville)",
+                    user=reception.user if reception else None,
+                )
+            self.stdout.write(
+                f"  catalogue : {len(acts)} actes, {len(lab_tests)} analyses, "
+                f"{len(imaging)} examens d'imagerie ; {lab_count} bilans et "
+                f"{imaging_count} imageries validés."
+            )
+
+    @staticmethod
+    def _fill_lab_results(request, user) -> None:
+        from apps.diagnostics import services as exam_services
+
+        values = {}
+        for result in request.results.all():
+            values[result.pk] = _demo_value(result.normal_range, result.value_type)
+        exam_services.record_lab_results(request, values, user=user)
+        exam_services.validate_lab_request(request, user=user)
 
     # -- Salaires (jalon 6) -------------------------------------------------
 

@@ -226,3 +226,111 @@ def overdue_invoices(clinic=None, *, as_of=None):
     """Impayés échus : base des relances et du rapport quotidien."""
     as_of = as_of or timezone.localdate()
     return unpaid_invoices(clinic, as_of=as_of).filter(due_at__lt=as_of)
+
+
+# ---------------------------------------------------------------------------
+# Facturation depuis la consultation et les examens
+# ---------------------------------------------------------------------------
+
+
+def billable_items_for_consultation(consultation) -> list:
+    """Actes et demandes d'examens de la consultation pas encore facturés."""
+    items = [
+        act for act in consultation.acts.select_related("invoice") if not act.is_invoiced
+    ]
+    for related in ("labrequests", "imagingrequests"):
+        items.extend(
+            request
+            for request in getattr(consultation, related)
+            .filter(is_active=True)
+            .select_related("invoice")
+            .prefetch_related("lines")
+            if request.is_billable
+        )
+    return items
+
+
+def _lines_for(item) -> list[dict]:
+    """Lignes de facture d'un acte réalisé ou d'une demande d'examens."""
+    from apps.consultations.models import ConsultationAct
+
+    if isinstance(item, ConsultationAct):
+        return [
+            {
+                "label": item.label,
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+            }
+        ]
+    return [
+        {
+            "label": f"{line.label} ({item.reference})",
+            "quantity": 1,
+            "unit_price": line.price,
+        }
+        for line in item.lines.all()
+    ]
+
+
+@transaction.atomic
+def invoice_billable_items(
+    *, clinic, patient, items, consultation=None, user=None
+) -> Invoice:
+    """Crée une facture brouillon à partir d'actes et de demandes d'examens.
+
+    Chaque élément facturé est rattaché à la facture : il ne pourra plus être
+    facturé tant que celle-ci n'est pas annulée.
+    """
+    items = list(items or [])
+    for item in items:
+        owner = (
+            getattr(item, "consultation", None)
+            if not hasattr(item, "clinic_id")
+            else item
+        )
+        if (
+            owner is None
+            or owner.clinic_id != clinic.pk
+            or owner.patient_id != patient.pk
+        ):
+            raise ValidationError(_("Un élément à facturer concerne un autre patient."))
+    lines = [line for item in items for line in _lines_for(item)]
+    if not lines:
+        raise ValidationError(_("Rien à facturer : tout est déjà facturé."))
+    invoice = create_invoice(
+        clinic=clinic,
+        patient=patient,
+        consultation=consultation,
+        lines=lines,
+        user=user,
+    )
+    for item in items:
+        item.invoice = invoice
+        item.save(update_fields=["invoice"])
+    return invoice
+
+
+def invoice_consultation(consultation, *, user=None) -> Invoice:
+    """Facture brouillon : actes réalisés et examens prescrits non facturés."""
+    if consultation.status == "CANCELLED":
+        raise ValidationError(_("Une consultation annulée ne se facture pas."))
+    return invoice_billable_items(
+        clinic=consultation.clinic,
+        patient=consultation.patient,
+        consultation=consultation,
+        items=billable_items_for_consultation(consultation),
+        user=user,
+    )
+
+
+def invoice_exam_request(exam_request, *, user=None) -> Invoice:
+    """Facture brouillon d'une demande d'analyses ou d'imagerie."""
+    if not exam_request.is_billable:
+        raise ValidationError(_("Cette demande est déjà facturée ou annulée."))
+    return invoice_billable_items(
+        clinic=exam_request.clinic,
+        patient=exam_request.patient,
+        consultation=exam_request.consultation,
+        items=[exam_request],
+        user=user,
+    )

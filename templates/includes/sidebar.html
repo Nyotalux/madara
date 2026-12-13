@@ -1,0 +1,78 @@
+{% load i18n %}
+{% with name=request.resolver_match.url_name|default:"" role=current_membership.role|default:"" %}
+<aside class="sidebar" id="sidebar" aria-label="{% translate 'Navigation principale' %}">
+    <div class="sidebar__brand">
+        <a href="{% url 'web:dashboard' %}" class="brand">
+            <span class="brand__mark" aria-hidden="true"><svg class="icon"><use href="#i-cross"></use></svg></span>
+            <span class="brand__name">{{ app_name }}</span>
+        </a>
+        <button type="button" class="icon-btn sidebar__close" data-sidebar-close aria-label="{% translate 'Fermer le menu' %}">
+            <svg class="icon"><use href="#i-x"></use></svg>
+        </button>
+    </div>
+
+    <nav class="sidebar__nav">
+        <a href="{% url 'web:dashboard' %}" class="nav-link{% if name == 'dashboard' %} is-active{% endif %}" title="{% translate 'Tableau de bord' %}">
+            <svg class="icon"><use href="#i-dashboard"></use></svg><span>{% translate "Tableau de bord" %}</span>
+        </a>
+
+        {% if current_clinic %}
+            {% if role != 'ACCOUNTANT' %}
+                <p class="nav-section">{% translate "Soins" %}</p>
+                <a href="{% url 'web:patient-list' %}" class="nav-link{% if 'patient' in name or 'medical' in name %} is-active{% endif %}" title="{% translate 'Patients' %}">
+                    <svg class="icon"><use href="#i-users"></use></svg><span>{% translate "Patients" %}</span>
+                </a>
+                <a href="{% url 'web:agenda' %}" class="nav-link{% if 'agenda' in name or 'appointment' in name or 'waiting' in name %} is-active{% endif %}" title="{% translate 'Rendez-vous' %}">
+                    <svg class="icon"><use href="#i-calendar"></use></svg><span>{% translate "Rendez-vous" %}</span>
+                </a>
+                <a href="{% url 'web:consultation-list' %}" class="nav-link{% if 'consultation' in name or 'prescription' in name %} is-active{% endif %}" title="{% translate 'Consultations' %}">
+                    <svg class="icon"><use href="#i-stethoscope"></use></svg><span>{% translate "Consultations" %}</span>
+                </a>
+                <a href="{% url 'web:lab-request-list' %}" class="nav-link{% if 'lab-request' in name %} is-active{% endif %}" title="{% translate 'Laboratoire' %}">
+                    <svg class="icon"><use href="#i-flask"></use></svg><span>{% translate "Laboratoire" %}</span>
+                </a>
+                <a href="{% url 'web:imaging-request-list' %}" class="nav-link{% if 'imaging-request' in name %} is-active{% endif %}" title="{% translate 'Imagerie' %}">
+                    <svg class="icon"><use href="#i-scan"></use></svg><span>{% translate "Imagerie" %}</span>
+                </a>
+            {% endif %}
+
+            <p class="nav-section">{% translate "Gestion" %}</p>
+            {% if role != 'DOCTOR' and role != 'NURSE' %}
+                <a href="{% url 'web:invoice-list' %}" class="nav-link{% if 'invoice' in name or 'payment' in name %} is-active{% endif %}" title="{% translate 'Facturation' %}">
+                    <svg class="icon"><use href="#i-receipt"></use></svg><span>{% translate "Facturation" %}</span>
+                </a>
+            {% endif %}
+            <a href="{% url 'web:catalog-list' %}" class="nav-link{% if 'catalog' in name %} is-active{% endif %}" title="{% translate 'Tarifs et actes' %}">
+                <svg class="icon"><use href="#i-tag"></use></svg><span>{% translate "Tarifs et actes" %}</span>
+            </a>
+            <a href="{% url 'web:product-list' %}" class="nav-link{% if 'product' in name or 'movement' in name %} is-active{% endif %}" title="{% translate 'Stock' %}">
+                <svg class="icon"><use href="#i-package"></use></svg><span>{% translate "Stock" %}</span>
+            </a>
+            <a href="{% url 'web:staff-list' %}" class="nav-link{% if 'staff' in name %} is-active{% endif %}" title="{% translate 'Personnel' %}">
+                <svg class="icon"><use href="#i-briefcase"></use></svg><span>{% translate "Personnel" %}</span>
+            </a>
+            {% if role == 'ADMIN' or role == 'ACCOUNTANT' or user.is_platform_staff %}
+                <a href="{% url 'web:payroll-home' %}" class="nav-link{% if 'payroll' in name or 'payslip' in name or 'bonus' in name or 'period' in name %} is-active{% endif %}" title="{% translate 'Salaires' %}">
+                    <svg class="icon"><use href="#i-wallet"></use></svg><span>{% translate "Salaires" %}</span>
+                </a>
+            {% endif %}
+
+            <p class="nav-section">{% translate "Pilotage" %}</p>
+            <a href="{% url 'web:reporting' %}" class="nav-link{% if name == 'reporting' %} is-active{% endif %}" title="{% translate 'Rapports' %}">
+                <svg class="icon"><use href="#i-chart"></use></svg><span>{% translate "Rapports" %}</span>
+            </a>
+            <a href="{% url 'web:notification-list' %}" class="nav-link{% if 'notification' in name %} is-active{% endif %}" title="{% translate 'Notifications' %}">
+                <svg class="icon"><use href="#i-bell"></use></svg><span>{% translate "Notifications" %}</span>
+                {% if unread_notifications %}<span class="nav-link__count">{{ unread_notifications }}</span>{% endif %}
+            </a>
+        {% endif %}
+    </nav>
+
+    <div class="sidebar__footer">
+        <button type="button" class="nav-link sidebar__collapse" data-sidebar-collapse title="{% translate 'Réduire le menu' %}">
+            <svg class="icon"><use href="#i-collapse"></use></svg><span>{% translate "Réduire le menu" %}</span>
+        </button>
+        <p class="sidebar__version">{{ app_name }} v{{ app_version }} · <a href="{% url 'api-docs' %}" target="_blank" rel="noopener">API</a></p>
+    </div>
+</aside>
+{% endwith %}

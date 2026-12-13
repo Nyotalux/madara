@@ -1,0 +1,1 @@
+<span class="badge {{ exam_request.status_css }}">{{ exam_request.get_status_display }}</span>{% if exam_request.is_urgent and exam_request.is_open %} <span class="badge badge--urgent">Urgent</span>{% endif %}

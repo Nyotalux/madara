@@ -9,6 +9,16 @@ from . import views
 urlpatterns = [
     path("factures/", views.invoice_list, name="invoice-list"),
     path("factures/nouveau/", views.invoice_create, name="invoice-create"),
+    path(
+        "factures/depuis-consultation/<int:pk>/",
+        views.invoice_from_consultation,
+        name="invoice-from-consultation",
+    ),
+    path(
+        "factures/depuis-examen/<str:kind>/<int:pk>/",
+        views.invoice_from_exam,
+        name="invoice-from-exam",
+    ),
     path("factures/<int:pk>/", views.invoice_detail, name="invoice-detail"),
     path("factures/<int:pk>/modifier/", views.invoice_edit, name="invoice-edit"),
     path("factures/<int:pk>/emettre/", views.invoice_issue, name="invoice-issue"),

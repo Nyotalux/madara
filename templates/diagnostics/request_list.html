@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ spec.title }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Examens complémentaires" %}</h1>
+        <p class="muted">{{ current_clinic.name }} — {% blocktranslate count counter=result_count %}1 demande{% plural %}{{ counter }} demandes{% endblocktranslate %}</p>
+    </div>
+    {% if can_request %}
+        <div><a class="btn btn--primary" href="{% url 'web:'|add:spec.url|add:'-create' %}">{{ spec.new_label }}</a></div>
+    {% endif %}
+</header>
+
+{% include "diagnostics/_tabs.html" %}
+
+<section class="grid grid--4">
+    <div class="card card--stat"><p class="card__label">{% translate "À traiter" %}</p><p class="card__value">{{ stats.requested }}</p></div>
+    <div class="card card--stat"><p class="card__label">{% translate "En cours" %}</p><p class="card__value">{{ stats.in_progress }}</p></div>
+    <div class="card card--stat"><p class="card__label">{% translate "Urgentes en attente" %}</p><p class="card__value">{{ stats.urgent }}</p></div>
+    <div class="card card--stat"><p class="card__label">{% translate "Validées aujourd'hui" %}</p><p class="card__value">{{ stats.done_today }}</p></div>
+</section>
+
+<form method="get" class="filters-filters" role="search">
+    <div class="filters-grid">
+        <p class="field field--full"><label for="{{ form.q.id_for_label }}">{{ form.q.label }}</label>{{ form.q }}</p>
+        <p class="field"><label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>{{ form.status }}</p>
+        <p class="field"><label>{{ form.urgent }} {{ form.urgent.label }}</label></p>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
+        <a class="btn btn--ghost" href="?">{% translate "Réinitialiser" %}</a>
+    </div>
+</form>
+
+{% if exam_requests %}
+<table class="table">
+    <thead>
+        <tr>
+            <th>{% translate "Référence" %}</th>
+            <th>{% translate "Date" %}</th>
+            <th>{% translate "Patient" %}</th>
+            <th>{% translate "Examens" %}</th>
+            <th>{% translate "Prescripteur" %}</th>
+            <th>{% translate "Statut" %}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for exam_request in exam_requests %}
+        <tr>
+            <td><a class="mono" href="{% url 'web:'|add:spec.url|add:'-detail' exam_request.pk %}">{{ exam_request.reference }}</a></td>
+            <td>{{ exam_request.requested_at|date:"d/m/Y H:i" }}</td>
+            <td>{{ exam_request.patient.display_name }}</td>
+            <td>{% for line in exam_request.lines.all %}{{ line.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+            <td>{{ exam_request.prescriber_name }}</td>
+            <td>{% include "diagnostics/_badge.html" %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% include "includes/pagination.html" %}
+{% else %}
+<p class="muted">{% translate "Aucune demande pour ces filtres." %}</p>
+{% endif %}
+{% endblock %}

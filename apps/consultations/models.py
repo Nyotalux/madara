@@ -9,6 +9,8 @@ gestion (démarrage depuis la salle d'attente, clôture) vivent dans
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -39,6 +41,9 @@ class VitalSignsMixin(models.Model):
         "blood_glucose",
         "weight_kg",
         "height_cm",
+        "waist_cm",
+        "arm_circumference_cm",
+        "chest_circumference_cm",
     )
 
     temperature_c = models.DecimalField(
@@ -102,6 +107,32 @@ class VitalSignsMixin(models.Model):
         validators=[MinValueValidator(30), MaxValueValidator(250)],
     )
 
+    # -- Mensurations (fiche de consultation générale)
+    waist_cm = models.DecimalField(
+        _("tour de taille (cm)"),
+        max_digits=5,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(20), MaxValueValidator(250)],
+    )
+    arm_circumference_cm = models.DecimalField(
+        _("périmètre brachial (cm)"),
+        max_digits=4,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(5), MaxValueValidator(80)],
+    )
+    chest_circumference_cm = models.DecimalField(
+        _("périmètre thoracique (cm)"),
+        max_digits=5,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(20), MaxValueValidator(200)],
+    )
+
     class Meta:
         abstract = True
 
@@ -124,6 +155,20 @@ class VitalSignsMixin(models.Model):
                 return round(float(self.weight_kg) / (height_m**2), 1)
         return None
 
+    @property
+    def bmi_category(self) -> str:
+        """Classe de corpulence de l'OMS (adulte)."""
+        bmi = self.bmi
+        if bmi is None:
+            return ""
+        if bmi < 18.5:
+            return str(_("Maigreur"))
+        if bmi < 25:
+            return str(_("Corpulence normale"))
+        if bmi < 30:
+            return str(_("Surpoids"))
+        return str(_("Obésité"))
+
 
 class Consultation(BaseModel, VitalSignsMixin, CommentMixin):
     """Compte rendu d'une consultation médicale."""
@@ -139,6 +184,11 @@ class Consultation(BaseModel, VitalSignsMixin, CommentMixin):
         CONTROL = "CONTROL", _("Contrôle")
         URGENCY = "URGENCY", _("Urgence")
         PROCEDURE = "PROCEDURE", _("Acte technique")
+
+    class Urgency(models.TextChoices):
+        NORMAL = "NORMAL", _("Normale")
+        URGENT = "URGENT", _("Urgente")
+        CRITICAL = "CRITICAL", _("Urgence vitale")
 
     reference = models.CharField(
         _("référence"),
@@ -181,12 +231,28 @@ class Consultation(BaseModel, VitalSignsMixin, CommentMixin):
     started_at = models.DateTimeField(_("début"), default=timezone.now)
     ended_at = models.DateTimeField(_("fin"), null=True, blank=True)
 
-    # -- Contenu clinique
+    urgency = models.CharField(
+        _("degré d'urgence"),
+        max_length=10,
+        choices=Urgency.choices,
+        default=Urgency.NORMAL,
+    )
+
+    # -- Contenu clinique (fiche de consultation générale)
     chief_complaint = models.CharField(_("motif"), max_length=255, blank=True)
+    present_illness = models.TextField(_("histoire de la maladie"), blank=True)
     history = models.TextField(_("antécédents et anamnèse"), blank=True)
+    pain_score = models.PositiveSmallIntegerField(
+        _("douleur (EVA 0-10)"),
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(10)],
+    )
     examination = models.TextField(_("examen clinique"), blank=True)
+    differential_diagnosis = models.TextField(_("diagnostics différentiels"), blank=True)
     diagnosis = models.TextField(_("diagnostic"), blank=True)
     treatment = models.TextField(_("conduite à tenir"), blank=True)
+    medical_advice = models.TextField(_("conseils au patient"), blank=True)
     follow_up_date = models.DateField(_("revoir le"), null=True, blank=True)
 
     class Meta:
@@ -306,6 +372,10 @@ class Consultation(BaseModel, VitalSignsMixin, CommentMixin):
     def prescription_count(self) -> int:
         return self.prescriptions.count()
 
+    @property
+    def is_urgent(self) -> bool:
+        return self.urgency != self.Urgency.NORMAL
+
 
 class Prescription(BaseModel, CommentMixin):
     """Ordonnance rattachée à une consultation."""
@@ -409,3 +479,57 @@ class PrescriptionItem(models.Model):
 
     def __str__(self):
         return self.medication
+
+
+class ConsultationAct(models.Model):
+    """Acte du catalogue réalisé pendant la consultation (facturable).
+
+    Libellé et prix sont recopiés depuis le catalogue au moment de la saisie.
+    """
+
+    consultation = models.ForeignKey(
+        Consultation,
+        verbose_name=_("consultation"),
+        on_delete=models.CASCADE,
+        related_name="acts",
+    )
+    act = models.ForeignKey(
+        "catalog.MedicalAct",
+        verbose_name=_("acte"),
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    label = models.CharField(_("acte"), max_length=160)
+    quantity = models.DecimalField(
+        _("quantité"),
+        max_digits=6,
+        decimal_places=2,
+        default=1,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    unit_price = models.DecimalField(_("prix unitaire"), max_digits=10, decimal_places=2)
+    performed_at = models.DateTimeField(_("réalisé le"), default=timezone.now)
+    invoice = models.ForeignKey(
+        "billing.Invoice",
+        verbose_name=_("facture"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = _("acte réalisé")
+        verbose_name_plural = _("actes réalisés")
+        ordering = ["performed_at", "id"]
+
+    def __str__(self):
+        return f"{self.label} × {self.quantity}"
+
+    @property
+    def line_total(self) -> Decimal:
+        return (self.quantity * self.unit_price).quantize(Decimal("0.01"))
+
+    @property
+    def is_invoiced(self) -> bool:
+        return bool(self.invoice_id) and self.invoice.status != "CANCELLED"

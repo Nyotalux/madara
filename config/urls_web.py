@@ -32,4 +32,8 @@ urlpatterns = [
     path("", include("apps.inventory.urls_web")),
     # --- Salaires (jalon 6)
     path("", include("apps.payroll.urls_web")),
+    # --- Catalogue des prestations et tarifs
+    path("", include("apps.catalog.urls_web")),
+    # --- Laboratoire et imagerie
+    path("", include("apps.diagnostics.urls_web")),
 ]

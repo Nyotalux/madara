@@ -24,6 +24,7 @@ from apps.patients.models import Patient
 
 from . import services
 from .forms import (
+    ConsultationActForm,
     ConsultationCancelForm,
     ConsultationFilterForm,
     ConsultationForm,
@@ -31,7 +32,7 @@ from .forms import (
     PrescriptionForm,
     PrescriptionItemFormSet,
 )
-from .models import Consultation, Prescription
+from .models import Consultation, ConsultationAct, Prescription
 
 #: Lecture des consultations : tout le personnel soignant et l'accueil.
 READ_ROLES = ("RECEPTION", "DOCTOR", "NURSE", "ADMIN")
@@ -128,16 +129,20 @@ def consultation_detail(request, pk):
         ),
         pk=pk,
     )
+    can_write = _can_write(request) and _is_owner(request, consultation)
+    is_open = consultation.status != Consultation.Status.CANCELLED
     return render(
         request,
         "consultations/consultation_detail.html",
         {
             "consultation": consultation,
-            "prescriptions": consultation.prescriptions.select_related(
-                "practitioner__user"
-            ).prefetch_related("items"),
-            "vitals": _vitals_breakdown(consultation),
-            "can_write": _can_write(request) and _is_owner(request, consultation),
+            **_clinical_context(consultation),
+            "act_form": ConsultationActForm(clinic=request.clinic),
+            "can_prescribe_exams": can_write and is_open,
+            "can_invoice": is_open
+            and _has_any_role(request, BILLING_ROLES)
+            and _has_billable_items(consultation),
+            "can_write": can_write,
             "can_complete": (
                 consultation.can_be_completed
                 and _can_write(request)
@@ -420,8 +425,120 @@ def prescription_print(request, pk):
 
 
 # ---------------------------------------------------------------------------
+# Actes réalisés et fiche de consultation
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_clinic
+@require_roles(*WRITE_ROLES)
+def act_add(request, pk):
+    """Ajoute un acte du catalogue à la consultation (POST)."""
+    consultation = get_object_or_404(_visible_consultations(request), pk=pk)
+    if not _is_owner(request, consultation):
+        raise PermissionDenied(_("Vous ne pouvez modifier que vos consultations."))
+    if request.method == "POST":
+        form = ConsultationActForm(request.POST, clinic=request.clinic)
+        if form.is_valid():
+            try:
+                services.add_act(
+                    consultation,
+                    act=form.cleaned_data["act"],
+                    quantity=form.cleaned_data["quantity"],
+                    user=request.user,
+                )
+            except ValidationError as exc:
+                messages.error(request, exc.messages[0])
+            else:
+                messages.success(request, _("Acte ajouté."))
+        else:
+            messages.error(request, _("Choisissez un acte et une quantité valide."))
+    return redirect(reverse("web:consultation-detail", args=[consultation.pk]) + "#actes")
+
+
+@login_required
+@require_clinic
+@require_roles(*WRITE_ROLES)
+def act_remove(request, pk):
+    """Retire un acte non facturé (POST)."""
+    performed = get_object_or_404(
+        ConsultationAct.objects.select_related("consultation", "invoice").filter(
+            consultation__in=_visible_consultations(request)
+        ),
+        pk=pk,
+    )
+    consultation = performed.consultation
+    if not _is_owner(request, consultation):
+        raise PermissionDenied(_("Vous ne pouvez modifier que vos consultations."))
+    if request.method == "POST":
+        try:
+            services.remove_act(performed, user=request.user)
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0])
+        else:
+            messages.success(request, _("Acte retiré."))
+    return redirect(reverse("web:consultation-detail", args=[consultation.pk]) + "#actes")
+
+
+@login_required
+@require_clinic
+@require_roles(*READ_ROLES)
+def consultation_sheet(request, pk):
+    """Fiche de consultation imprimable (identité, constantes, examen, conclusion)."""
+    consultation = get_object_or_404(
+        _visible_consultations(request).select_related(
+            "patient", "practitioner__user", "appointment"
+        ),
+        pk=pk,
+    )
+    return render(
+        request,
+        "consultations/consultation_sheet.html",
+        {
+            "consultation": consultation,
+            "patient": consultation.patient,
+            "clinic": request.clinic,
+            **_clinical_context(consultation),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
 # Aides
 # ---------------------------------------------------------------------------
+
+#: Rôles habilités à facturer (cf. ``apps.billing.services``).
+BILLING_ROLES = ("ADMIN", "RECEPTION", "ACCOUNTANT")
+
+
+def _clinical_context(consultation):
+    """Ordonnances, actes, examens et constantes d'une consultation."""
+    return {
+        "prescriptions": consultation.prescriptions.select_related(
+            "practitioner__user"
+        ).prefetch_related("items"),
+        "acts": consultation.acts.select_related("invoice"),
+        "lab_requests": consultation.labrequests.filter(is_active=True)
+        .select_related("invoice")
+        .prefetch_related("lines", "results"),
+        "imaging_requests": consultation.imagingrequests.filter(is_active=True)
+        .select_related("invoice")
+        .prefetch_related("lines"),
+        "vitals": _vitals_breakdown(consultation),
+    }
+
+
+def _has_billable_items(consultation) -> bool:
+    from apps.billing.services import billable_items_for_consultation
+
+    return bool(billable_items_for_consultation(consultation))
+
+
+def _has_any_role(request, roles) -> bool:
+    if request.user.is_platform_staff:
+        return True
+    membership = getattr(request, "clinic_membership", None)
+    return bool(membership and membership.role in roles)
 
 
 def _practitioners(clinic):
@@ -511,5 +628,19 @@ def _vitals_breakdown(consultation):
             rows.append({"label": label, "value": f"{value} {unit}".strip()})
     bmi = consultation.bmi
     if bmi is not None:
-        rows.append({"label": _("IMC"), "value": bmi})
+        rows.append(
+            {"label": _("IMC"), "value": f"{bmi} kg/m² ({consultation.bmi_category})"}
+        )
+    for field, label in (
+        ("waist_cm", _("Tour de taille")),
+        ("arm_circumference_cm", _("Périmètre brachial")),
+        ("chest_circumference_cm", _("Périmètre thoracique")),
+    ):
+        value = getattr(consultation, field)
+        if value is not None:
+            rows.append({"label": label, "value": f"{value} cm"})
+    if consultation.pain_score is not None:
+        rows.append(
+            {"label": _("Douleur (EVA)"), "value": f"{consultation.pain_score}/10"}
+        )
     return rows

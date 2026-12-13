@@ -10,7 +10,13 @@ from apps.accounts.models import Membership
 from apps.appointments.forms import practitioners_of
 from apps.patients.models import Patient
 
-from .models import Consultation, Prescription, PrescriptionItem, VitalSignsMixin
+from .models import (
+    Consultation,
+    ConsultationAct,
+    Prescription,
+    PrescriptionItem,
+    VitalSignsMixin,
+)
 
 VITAL_WIDGETS = {
     "temperature_c": forms.NumberInput(attrs={"step": "0.1", "min": 30, "max": 45}),
@@ -22,6 +28,11 @@ VITAL_WIDGETS = {
     "blood_glucose": forms.NumberInput(attrs={"step": "0.01", "min": 0, "max": 10}),
     "weight_kg": forms.NumberInput(attrs={"step": "0.1", "min": 1, "max": 400}),
     "height_cm": forms.NumberInput(attrs={"min": 30, "max": 250}),
+    "waist_cm": forms.NumberInput(attrs={"step": "0.1", "min": 20, "max": 250}),
+    "arm_circumference_cm": forms.NumberInput(attrs={"step": "0.1", "min": 5, "max": 80}),
+    "chest_circumference_cm": forms.NumberInput(
+        attrs={"step": "0.1", "min": 20, "max": 200}
+    ),
 }
 
 
@@ -110,11 +121,16 @@ class ConsultationForm(forms.ModelForm):
         model = Consultation
         fields = [
             "kind",
+            "urgency",
             "chief_complaint",
+            "present_illness",
             "history",
+            "pain_score",
             "examination",
+            "differential_diagnosis",
             "diagnosis",
             "treatment",
+            "medical_advice",
             "follow_up_date",
             *VitalSignsMixin.VITAL_FIELDS,
             "notes",
@@ -125,10 +141,26 @@ class ConsultationForm(forms.ModelForm):
             "chief_complaint": forms.TextInput(
                 attrs={"placeholder": _("Fièvre, douleur, contrôle…")}
             ),
+            "present_illness": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": _(
+                        "Début, évolution, signes associés, traitements pris…"
+                    ),
+                }
+            ),
             "history": forms.Textarea(attrs={"rows": 3}),
-            "examination": forms.Textarea(attrs={"rows": 3}),
+            "pain_score": forms.NumberInput(attrs={"min": 0, "max": 10}),
+            "examination": forms.Textarea(attrs={"rows": 4}),
+            "differential_diagnosis": forms.Textarea(attrs={"rows": 2}),
             "diagnosis": forms.Textarea(attrs={"rows": 3}),
             "treatment": forms.Textarea(attrs={"rows": 3}),
+            "medical_advice": forms.Textarea(
+                attrs={
+                    "rows": 2,
+                    "placeholder": _("Repos, hydratation, signes d'alerte…"),
+                }
+            ),
             "notes": forms.Textarea(attrs={"rows": 2}),
             **VITAL_WIDGETS,
         }
@@ -256,3 +288,28 @@ PrescriptionItemFormSet = inlineformset_factory(
     extra=1,
     can_delete=True,
 )
+
+
+class ConsultationActForm(forms.ModelForm):
+    """Ajout d'un acte du catalogue à la consultation."""
+
+    class Meta:
+        model = ConsultationAct
+        fields = ["act", "quantity"]
+        widgets = {"quantity": forms.NumberInput(attrs={"step": "1", "min": "1"})}
+
+    def __init__(self, *args, clinic=None, **kwargs):
+        from apps.catalog.services import active_acts
+
+        super().__init__(*args, **kwargs)
+        self.fields["act"].queryset = (
+            active_acts(clinic).order_by("category", "name")
+            if clinic is not None
+            else self.fields["act"].queryset.none()
+        )
+        self.fields["act"].label_from_instance = lambda act: (
+            f"{act.name} — {act.price:.2f}"
+        )
+        self.fields["quantity"].initial = 1
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-control"

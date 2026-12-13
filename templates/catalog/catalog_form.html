@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{{ title }}</h1>
+        <p class="muted">{{ current_clinic.name }}{% if item %} — {{ item.name }}{% endif %}</p>
+    </div>
+    <a class="btn btn--ghost" href="{{ cancel_url }}">{% translate "Retour" %}</a>
+</header>
+
+{% if form.non_field_errors %}
+    <div class="alert alert--error">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+{% endif %}
+
+<form method="post" class="card">
+    {% csrf_token %}
+    <div class="filters-grid">
+        {% include "includes/field.html" with field=form.code %}
+        {% include "includes/field.html" with field=form.name %}
+        {% if form.category %}{% include "includes/field.html" with field=form.category %}{% endif %}
+        {% if form.sample_type %}{% include "includes/field.html" with field=form.sample_type %}{% endif %}
+        {% if form.modality %}{% include "includes/field.html" with field=form.modality %}{% endif %}
+        {% include "includes/field.html" with field=form.price %}
+        {% if form.duration_minutes %}{% include "includes/field.html" with field=form.duration_minutes %}{% endif %}
+        {% if form.turnaround %}{% include "includes/field.html" with field=form.turnaround %}{% endif %}
+    </div>
+    {% if form.report_template %}{% include "includes/field.html" with field=form.report_template %}{% endif %}
+
+    {% if formset %}
+        <h2>{% translate "Paramètres et valeurs normales" %}</h2>
+        <p class="muted small">{% translate "Intervalle chiffré « 3.5-5.5 », seuil « <200 » ou « >60 », ou valeur attendue (« Négatif »). Les colonnes homme / femme sont facultatives." %}</p>
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}<p class="field__error">{{ formset.non_form_errors.0 }}</p>{% endif %}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>{% translate "Ordre" %}</th>
+                    <th>{% translate "Paramètre" %}</th>
+                    <th>{% translate "Unité" %}</th>
+                    <th>{% translate "Type" %}</th>
+                    <th>{% translate "Normales" %}</th>
+                    <th>{% translate "Homme" %}</th>
+                    <th>{% translate "Femme" %}</th>
+                    <th>{% translate "Suppr." %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for subform in formset %}
+                <tr>
+                    <td>{{ subform.id }}{{ subform.sequence }}</td>
+                    <td>{{ subform.name }}{% for error in subform.name.errors %}<p class="field__error">{{ error }}</p>{% endfor %}</td>
+                    <td>{{ subform.unit }}</td>
+                    <td>{{ subform.value_type }}</td>
+                    <td>{{ subform.normal_range }}</td>
+                    <td>{{ subform.normal_range_male }}</td>
+                    <td>{{ subform.normal_range_female }}</td>
+                    <td>{% if subform.instance.pk %}{{ subform.DELETE }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="muted small">{% translate "Sans paramètre, l'analyse produit un seul résultat portant son nom. Enregistrez pour ajouter d'autres lignes." %}</p>
+    {% endif %}
+
+    {% include "includes/field.html" with field=form.notes %}
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Enregistrer" %}</button>
+        <a class="btn btn--ghost" href="{{ cancel_url }}">{% translate "Annuler" %}</a>
+    </div>
+</form>
+{% endblock %}

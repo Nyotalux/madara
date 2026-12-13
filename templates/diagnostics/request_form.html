@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ spec.new_label }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{{ spec.new_label }}</h1>
+        <p class="muted">{% if consultation %}{{ consultation.patient.display_name }} — {{ consultation.reference }}{% else %}{{ current_clinic.name }}{% endif %}</p>
+    </div>
+    <a class="btn btn--ghost" href="{{ cancel_url }}">{% translate "Retour" %}</a>
+</header>
+
+{% if form.non_field_errors %}
+    <div class="alert alert--error">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+{% endif %}
+
+<form method="post" class="card">
+    {% csrf_token %}
+    <div class="filters-grid">
+        {% include "includes/field.html" with field=form.patient %}
+        {% include "includes/field.html" with field=form.prescriber %}
+        {% if not consultation %}{% include "includes/field.html" with field=form.external_prescriber %}{% endif %}
+    </div>
+
+    <fieldset>
+        <legend>{{ items.label }}</legend>
+        {% if items.field.queryset.exists %}
+            <div class="sheet-grid">
+                {% for choice in items %}
+                    <label>{{ choice.tag }} {{ choice.choice_label }}</label>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="muted">{% translate "Le catalogue est vide : ajoutez d'abord des prestations dans « Tarifs »." %}</p>
+        {% endif %}
+        {% for error in items.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+    </fieldset>
+
+    <p class="field"><label>{{ form.is_urgent }} {{ form.is_urgent.label }}</label></p>
+    {% include "includes/field.html" with field=form.clinical_info %}
+    {% include "includes/field.html" with field=form.notes %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Enregistrer la demande" %}</button>
+        <a class="btn btn--ghost" href="{{ cancel_url }}">{% translate "Annuler" %}</a>
+    </div>
+</form>
+{% endblock %}

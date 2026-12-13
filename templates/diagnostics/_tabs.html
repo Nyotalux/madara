@@ -1,0 +1,5 @@
+{% load i18n %}
+<nav class="tabs" aria-label="{% translate 'Examens complémentaires' %}">
+    <a href="{% url 'web:lab-request-list' %}" class="{% if kind == 'laboratoire' %}is-active{% endif %}">{% translate "Laboratoire" %}</a>
+    <a href="{% url 'web:imaging-request-list' %}" class="{% if kind == 'imagerie' %}is-active{% endif %}">{% translate "Imagerie" %}</a>
+</nav>

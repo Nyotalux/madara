@@ -49,6 +49,12 @@ def record_detail(request, pk):
                 "created_by"
             ),
             "shares": record.shares.select_related("created_by"),
+            "lab_requests": patient.labrequests.filter(is_active=True).order_by(
+                "-requested_at"
+            )[:8],
+            "imaging_requests": patient.imagingrequests.filter(is_active=True).order_by(
+                "-requested_at"
+            )[:8],
             "can_write": _can_write(request),
         },
     )

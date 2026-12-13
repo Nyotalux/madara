@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n widget_tweaks %}
+{% load i18n %}
 
 {% block title %}{% if editing %}{% translate "Modifier la facture" %}{% else %}{% translate "Nouvelle facture" %}{% endif %} — {{ app_name }}{% endblock %}
 
@@ -17,21 +17,21 @@
     <div class="filters-grid">
         <p class="field field--full">
             <label for="{{ form.patient.id_for_label }}">{{ form.patient.label }}</label>
-            {% render_field form.patient %}
+            {{ form.patient }}
             {% if form.patient.errors %}<span class="error">{{ form.patient.errors.0 }}</span>{% endif %}
         </p>
         <p class="field">
             <label for="{{ form.consultation.id_for_label }}">{{ form.consultation.label }}</label>
-            {% render_field form.consultation %}
+            {{ form.consultation }}
         </p>
         <p class="field">
             <label for="{{ form.tax_rate.id_for_label }}">{{ form.tax_rate.label }}</label>
-            {% render_field form.tax_rate %}
+            {{ form.tax_rate }}
             {% if form.tax_rate.help_text %}<span class="muted">{{ form.tax_rate.help_text }}</span>{% endif %}
         </p>
         <p class="field">
             <label for="{{ form.due_days.id_for_label }}">{{ form.due_days.label }}</label>
-            {% render_field form.due_days %}
+            {{ form.due_days }}
         </p>
     </div>
 
@@ -55,11 +55,29 @@
             {% endfor %}
         </tbody>
     </table>
-    <p class="muted">{% translate "Laissez les rangées inutilisées vides." %}</p>
+    <p class="muted">{% translate "Laissez les rangées inutilisées vides." %}{% if price_list %} {% translate "Choisissez une prestation du catalogue : son tarif est repris automatiquement." %}{% endif %}</p>
+    {% if price_list %}
+        <datalist id="catalogue-prestations">
+            {% for row in price_list %}<option value="{{ row.label }}" data-price="{{ row.price|floatformat:2 }}"></option>{% endfor %}
+        </datalist>
+        <script>
+        document.addEventListener("change", function (event) {
+            var input = event.target;
+            if (!input.matches || !input.matches("[data-catalog-label]")) { return; }
+            var option = Array.prototype.find.call(
+                document.querySelectorAll("#catalogue-prestations option"),
+                function (opt) { return opt.value === input.value; }
+            );
+            var row = input.closest("tr");
+            var price = row && row.querySelector("input[name$='-unit_price']");
+            if (option && price && !price.value) { price.value = option.dataset.price; }
+        });
+        </script>
+    {% endif %}
 
     <p class="field field--full">
         <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
-        {% render_field form.notes %}
+        {{ form.notes }}
     </p>
 
     <div class="form-actions">

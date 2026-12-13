@@ -1,0 +1,10 @@
+{% if messages %}
+    <ul class="flash-messages" role="status" aria-live="polite">
+        {% for message in messages %}
+            <li class="flash flash--{{ message.tags|default:'info' }}">
+                <span>{{ message }}</span>
+                <button type="button" class="flash__close" aria-label="Fermer" onclick="this.parentElement.remove()">×</button>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}

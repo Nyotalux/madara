@@ -34,15 +34,24 @@
         <legend>{% translate "Motif et type" %}</legend>
         <div class="form-grid">
             {% include "includes/field.html" with field=form.kind %}
+            {% include "includes/field.html" with field=form.urgency %}
             {% include "includes/field.html" with field=form.chief_complaint %}
         </div>
     </fieldset>
 
     <fieldset>
-        <legend>{% translate "Examen" %}</legend>
+        <legend>{% translate "Anamnèse" %}</legend>
         <div class="form-grid">
+            {% include "includes/field.html" with field=form.present_illness %}
             {% include "includes/field.html" with field=form.history %}
+        </div>
+    </fieldset>
+
+    <fieldset>
+        <legend>{% translate "Examen clinique" %}</legend>
+        <div class="form-grid">
             {% include "includes/field.html" with field=form.examination %}
+            {% include "includes/field.html" with field=form.pain_score %}
         </div>
     </fieldset>
 
@@ -58,14 +67,19 @@
             {% include "includes/field.html" with field=form.blood_glucose %}
             {% include "includes/field.html" with field=form.weight_kg %}
             {% include "includes/field.html" with field=form.height_cm %}
+            {% include "includes/field.html" with field=form.waist_cm %}
+            {% include "includes/field.html" with field=form.arm_circumference_cm %}
+            {% include "includes/field.html" with field=form.chest_circumference_cm %}
         </div>
     </fieldset>
 
     <fieldset>
         <legend>{% translate "Conclusion" %}</legend>
         <div class="form-grid">
+            {% include "includes/field.html" with field=form.differential_diagnosis %}
             {% include "includes/field.html" with field=form.diagnosis %}
             {% include "includes/field.html" with field=form.treatment %}
+            {% include "includes/field.html" with field=form.medical_advice %}
             {% include "includes/field.html" with field=form.follow_up_date %}
             {% include "includes/field.html" with field=form.notes %}
         </div>
