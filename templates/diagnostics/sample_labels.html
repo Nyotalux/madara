@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Étiquettes" %} {{ exam_request.reference }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="form-actions">
+    <button type="button" class="btn btn--primary" onclick="window.print()">{% translate "Imprimer" %}</button>
+    <a class="btn btn--ghost" href="{% url 'web:lab-request-detail' exam_request.pk %}">{% translate "Retour" %}</a>
+</div>
+<div class="sample-labels">
+    {% for sample, barcode in labels %}
+        <div class="sample-label">
+            <strong>{{ exam_request.patient.display_name }}</strong>
+            <span>{{ exam_request.patient.reference }}{% if exam_request.patient.birth_date %} · {{ exam_request.patient.birth_date|date:"d/m/Y" }}{% endif %}</span>
+            {{ barcode }}
+            <span class="mono">{{ sample.reference }}</span>
+            <span>{{ sample.get_sample_type_display }} · {{ sample.collected_at|date:"d/m/Y H:i" }}{% if exam_request.is_urgent %} · <strong>{% translate "URGENT" %}</strong>{% endif %}</span>
+        </div>
+    {% empty %}
+        <p class="empty">{% translate "Aucun échantillon à étiqueter." %}</p>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -182,6 +182,25 @@ l'écriture des actes médicaux (consultation, ordonnance) est réservée à `DO
 `NURSE` et `ADMIN`, celle du dossier (antécédents, pièces, partages) inclut
 `RECEPTION`. `ACCOUNTANT` est exclu partout.
 
+### Laboratoire et imagerie
+
+Les règles vivent dans `apps/diagnostics/services.py`.
+
+| Règle | Comportement |
+|-------|--------------|
+| Échantillons | le prélèvement crée un échantillon `ECH-AAAA-00001` par type (sang, urines…), avec le préleveur, l'heure et, au besoin, le code du tube |
+| Étiquettes | code-barres Code 128 ; scanner l'étiquette dans la recherche du laboratoire retrouve la demande |
+| Rejet d'un échantillon | motif obligatoire, résultats concernés effacés, nouveau prélèvement exigé avant la validation |
+| Pièces d'imagerie | clichés (DICOM compris), compte rendu signé ; ajout possible après validation, retrait impossible |
+| Confidentialité | les fichiers sont servis par une vue contrôlée (clinique et rôle), jamais par une URL publique |
+| Validation | le prescripteur de la clinique reçoit un message in-app (et Web Push) avec un lien vers le résultat |
+
+| Écran | Route |
+|-------|-------|
+| Étiquettes d'échantillons | `/laboratoire/{id}/etiquettes/` |
+| Nouveau prélèvement | `/laboratoire/{id}/prelever/` |
+| Pièces d'imagerie : ajout, lecture | `/imagerie/{id}/pieces/`, `/imagerie/pieces/{id}/` |
+
 ## 9. API mobile (jetons)
 
 ```bash

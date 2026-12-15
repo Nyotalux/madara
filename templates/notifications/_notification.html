@@ -1,7 +1,7 @@
 {% load i18n %}
 <tr class="{% if notification.is_unread %}is-unread{% endif %}" id="notif-{{ notification.pk }}">
     <td>
-        <strong>{{ notification.title }}</strong>
+        <strong>{% if notification.link %}<a href="{{ notification.link }}">{{ notification.title }}</a>{% else %}{{ notification.title }}{% endif %}</strong>
         <p class="muted">{{ notification.body|linebreaksbr }}</p>
         <p class="muted">
             <span class="badge">{{ notification.get_channel_display }}</span>

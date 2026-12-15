@@ -31,7 +31,9 @@
                         <tr>
                             <td>{{ result.name }}</td>
                             <td>
-                                {% if can_enter %}
+                                {% if line.pk in to_resample %}
+                                    <span class="flag flag--abnormal">{% translate "À prélever à nouveau" %}</span>
+                                {% elif can_enter %}
                                     <input type="text" name="result-{{ result.pk }}" value="{{ result.value }}" class="form-control" aria-label="{{ result.name }}"{% if result.value_type == "QUALITATIVE" and result.normal_range %} placeholder="{{ result.normal_range }}"{% endif %}>
                                 {% else %}
                                     <span class="{% if result.is_abnormal %}value--abnormal{% endif %}">{{ result.value|default:"—" }}</span>
@@ -62,6 +64,7 @@
                 </div>
             {% endif %}
         </form>
+        {% include "diagnostics/_samples.html" %}
     </div>
     <div>{% include "diagnostics/_aside.html" %}</div>
 </div>

@@ -1,0 +1,60 @@
+{% load i18n %}
+<section class="card" id="echantillons">
+    <div class="card__header">
+        <h2>{% translate "Échantillons" %}</h2>
+        <span>
+            {% if can_resample %}
+                <form method="post" action="{% url 'web:lab-samples-collect' exam_request.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn--primary btn--sm">{% translate "Nouveau prélèvement effectué" %}</button>
+                </form>
+            {% endif %}
+            {% if samples and can_enter %}
+                <a class="btn btn--sm" href="{% url 'web:lab-samples-labels' exam_request.pk %}" target="_blank" rel="noopener">{% translate "Étiquettes" %}</a>
+            {% endif %}
+        </span>
+    </div>
+    {% if samples %}
+        <ul class="list">
+            {% for sample in samples %}
+                <li class="list__item">
+                    <div>
+                        <strong class="mono">{{ sample.reference }}</strong> — {{ sample.get_sample_type_display }}
+                        <span class="badge {% if sample.is_rejected %}badge--danger{% else %}badge--ok{% endif %}">{{ sample.get_status_display }}</span>
+                        <div class="muted small">{% for line in sample.lines.all %}{{ line.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+                        <div class="muted small">
+                            {{ sample.collected_at|date:"d/m/Y H:i" }} — {% if sample.collected_by %}{{ sample.collected_by.full_name }}{% else %}{% translate "préleveur non renseigné" %}{% endif %}{% if sample.container_code %} · {% translate "tube" %} <span class="mono">{{ sample.container_code }}</span>{% endif %}
+                        </div>
+                        {% if sample.is_rejected %}
+                            <div class="small">{% translate "Rejeté" %} : {{ sample.rejection_reason }} ({{ sample.rejected_at|date:"d/m/Y H:i" }}{% if sample.rejected_by %}, {{ sample.rejected_by.full_name }}{% endif %})</div>
+                        {% endif %}
+                    </div>
+                    {% if can_enter and not sample.is_rejected %}
+                        <details class="details">
+                            <summary>{% translate "Modifier" %}</summary>
+                            <form method="post" action="{% url 'web:lab-sample-container' sample.pk %}">
+                                {% csrf_token %}
+                                <div class="field">
+                                    <label for="tube-{{ sample.pk }}">{% translate "Code du tube" %}</label>
+                                    <input type="text" name="container_code" id="tube-{{ sample.pk }}" value="{{ sample.container_code }}" maxlength="40" class="form-control">
+                                </div>
+                                <button type="submit" class="btn btn--sm">{% translate "Enregistrer le code" %}</button>
+                            </form>
+                            <form method="post" action="{% url 'web:lab-sample-reject' sample.pk %}">
+                                {% csrf_token %}
+                                <div class="field">
+                                    <label for="rejet-{{ sample.pk }}">{{ reject_form.reason.label }}</label>
+                                    <input type="text" name="reason" id="rejet-{{ sample.pk }}" maxlength="255" required class="form-control" placeholder="{% translate "Hémolysé, insuffisant…" %}">
+                                    <p class="field__help">{% translate "Les résultats déjà saisis avec cet échantillon seront effacés." %}</p>
+                                </div>
+                                <button type="submit" class="btn btn--danger btn--sm">{% translate "Rejeter l'échantillon" %}</button>
+                            </form>
+                        </details>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty">{% translate "Aucun échantillon enregistré." %}</p>
+    {% endif %}
+</section>

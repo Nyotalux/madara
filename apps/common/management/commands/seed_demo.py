@@ -1180,6 +1180,7 @@ class Command(BaseCommand):
     def _fill_lab_results(request, user) -> None:
         from apps.diagnostics import services as exam_services
 
+        exam_services.transition_lab_request(request, "SAMPLED", user=user)
         values = {}
         for result in request.results.all():
             values[result.pk] = _demo_value(result.normal_range, result.value_type)

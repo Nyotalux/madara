@@ -29,6 +29,41 @@ def _routes(prefix: str, kind: str, name: str):
 
 
 urlpatterns = [
+    path(
+        "laboratoire/<int:pk>/prelever/",
+        views.samples_collect,
+        name="lab-samples-collect",
+    ),
+    path(
+        "laboratoire/<int:pk>/etiquettes/",
+        views.samples_labels,
+        name="lab-samples-labels",
+    ),
+    path(
+        "laboratoire/echantillons/<int:pk>/tube/",
+        views.sample_container,
+        name="lab-sample-container",
+    ),
+    path(
+        "laboratoire/echantillons/<int:pk>/rejeter/",
+        views.sample_reject,
+        name="lab-sample-reject",
+    ),
+    path(
+        "imagerie/<int:pk>/pieces/",
+        views.attachment_add,
+        name="imaging-attachment-add",
+    ),
+    path(
+        "imagerie/pieces/<int:pk>/",
+        views.attachment_open,
+        name="imaging-attachment",
+    ),
+    path(
+        "imagerie/pieces/<int:pk>/retirer/",
+        views.attachment_remove,
+        name="imaging-attachment-remove",
+    ),
     *_routes("laboratoire", "laboratoire", "lab-request"),
     *_routes("imagerie", "imagerie", "imaging-request"),
 ]

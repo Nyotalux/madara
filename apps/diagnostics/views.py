@@ -14,20 +14,35 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
 
+from apps.common.barcodes import code128_svg
 from apps.common.decorators import require_clinic, require_roles
 from apps.common.pagination import paginate
 from apps.consultations.models import Consultation
 from apps.patients.models import Patient
 
 from . import services
-from .forms import ExamCancelForm, ExamFilterForm, ImagingRequestForm, LabRequestForm
-from .models import ExamStatus, ImagingRequest, LabRequest
+from .forms import (
+    ExamCancelForm,
+    ExamFilterForm,
+    ImagingAttachmentForm,
+    ImagingRequestForm,
+    LabRequestForm,
+    SampleRejectForm,
+)
+from .models import (
+    ExamStatus,
+    ImagingAttachment,
+    ImagingRequest,
+    LabRequest,
+    LabSample,
+)
 
 
 @dataclass(frozen=True)
@@ -99,12 +114,23 @@ def request_list(request, kind):
             queryset = queryset.filter(is_urgent=True)
         needle = (data.get("q") or "").strip()
         if needle:
-            queryset = queryset.filter(
+            match = (
                 Q(reference__icontains=needle)
                 | Q(patient__first_name__icontains=needle)
                 | Q(patient__last_name__icontains=needle)
                 | Q(patient__reference__icontains=needle)
             )
+            if spec.model is LabRequest:
+                # Lecture du code-barres d'une étiquette ou d'un tube.
+                match |= Q(
+                    pk__in=LabSample.objects.filter(clinic=request.clinic)
+                    .filter(
+                        Q(reference__icontains=needle)
+                        | Q(container_code__icontains=needle)
+                    )
+                    .values("request")
+                )
+            queryset = queryset.filter(match)
     queryset = queryset.prefetch_related("lines").order_by("-is_urgent", "-requested_at")
 
     base = spec.model.objects.filter(clinic=request.clinic)
@@ -258,10 +284,30 @@ def request_detail(request, kind, pk):
         return redirect(reverse(f"web:{spec.url}-detail", args=[exam_request.pk]))
 
     lines = exam_request.lines.all()
+    can_handle = _has_role(request, services.EXAM_RESULT_ROLES)
     if spec.model is LabRequest:
         lines = lines.prefetch_related("results")
+        to_resample = exam_request.line_ids_to_resample()
+        extra = {
+            "samples": exam_request.samples.select_related(
+                "collected_by", "rejected_by"
+            ).prefetch_related("lines"),
+            "to_resample": to_resample,
+            "can_resample": can_enter and bool(to_resample),
+            "reject_form": SampleRejectForm(),
+        }
     else:
         lines = lines.select_related("exam")
+        extra = {
+            "attachments": _attachments(request)
+            .filter(line__request=exam_request)
+            .select_related("created_by"),
+            "attachment_form": (
+                ImagingAttachmentForm(exam_request=exam_request)
+                if can_handle and exam_request.status != ExamStatus.CANCELLED
+                else None
+            ),
+        }
     return render(
         request,
         f"diagnostics/{'lab' if spec.model is LabRequest else 'imaging'}_detail.html",
@@ -284,6 +330,7 @@ def request_detail(request, kind, pk):
             "can_invoice": exam_request.is_billable
             and _has_role(request, ("ADMIN", "RECEPTION", "ACCOUNTANT")),
             "cancel_form": ExamCancelForm(),
+            **extra,
         },
     )
 
@@ -352,6 +399,157 @@ def request_print(request, kind, pk):
 
 
 # ---------------------------------------------------------------------------
+# Échantillons de laboratoire
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_clinic
+@require_roles(*services.EXAM_RESULT_ROLES)
+@require_POST
+def samples_collect(request, pk):
+    """Nouveau prélèvement après le rejet d'un échantillon."""
+    exam_request = _get(request, SPECS["laboratoire"], pk)
+    try:
+        samples = services.collect_missing_samples(exam_request, user=request.user)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.success(
+            request,
+            _("Prélèvement enregistré : %(references)s.")
+            % {"references": ", ".join(sample.reference for sample in samples)},
+        )
+    return redirect("web:lab-request-detail", pk=exam_request.pk)
+
+
+@login_required
+@require_clinic
+@require_roles(*services.EXAM_RESULT_ROLES)
+def samples_labels(request, pk):
+    """Étiquettes à coller sur les tubes (code-barres de l'échantillon)."""
+    exam_request = _get(request, SPECS["laboratoire"], pk)
+    samples = exam_request.samples.filter(
+        status=LabSample.Status.COLLECTED
+    ).prefetch_related("lines")
+    return render(
+        request,
+        "diagnostics/sample_labels.html",
+        {
+            "exam_request": exam_request,
+            "labels": [(sample, code128_svg(sample.reference)) for sample in samples],
+        },
+    )
+
+
+@login_required
+@require_clinic
+@require_roles(*services.EXAM_RESULT_ROLES)
+@require_POST
+def sample_container(request, pk):
+    sample = _get_sample(request, pk)
+    try:
+        services.set_sample_container(sample, request.POST.get("container_code", ""))
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.success(request, _("Code du tube enregistré."))
+    return redirect("web:lab-request-detail", pk=sample.request_id)
+
+
+@login_required
+@require_clinic
+@require_roles(*services.EXAM_RESULT_ROLES)
+@require_POST
+def sample_reject(request, pk):
+    sample = _get_sample(request, pk)
+    try:
+        services.reject_sample(
+            sample, reason=request.POST.get("reason", ""), user=request.user
+        )
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.warning(
+            request,
+            _("Échantillon %(reference)s rejeté : refaites le prélèvement.")
+            % {"reference": sample.reference},
+        )
+    return redirect("web:lab-request-detail", pk=sample.request_id)
+
+
+# ---------------------------------------------------------------------------
+# Pièces jointes d'imagerie
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_clinic
+@require_roles(*services.EXAM_RESULT_ROLES)
+@require_POST
+def attachment_add(request, pk):
+    exam_request = _get(request, SPECS["imagerie"], pk)
+    form = ImagingAttachmentForm(request.POST, request.FILES, exam_request=exam_request)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            added = services.add_imaging_attachments(
+                data["line"],
+                files=data["files"],
+                kind=data["kind"],
+                title=data["title"],
+                user=request.user,
+            )
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0])
+        else:
+            messages.success(
+                request, _("Pièces ajoutées : %(count)s.") % {"count": len(added)}
+            )
+    else:
+        messages.error(request, next(iter(form.errors.values()))[0])
+    return redirect("web:imaging-request-detail", pk=exam_request.pk)
+
+
+@login_required
+@require_clinic
+@require_roles(*services.EXAM_READ_ROLES)
+def attachment_open(request, pk):
+    """Sert le fichier après contrôle de la clinique et du rôle.
+
+    Les clichés ne passent jamais par une URL publique de ``MEDIA_URL``.
+    """
+    attachment = get_object_or_404(_attachments(request), pk=pk)
+    try:
+        handle = attachment.file.open("rb")
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    reference = attachment.line.request.reference
+    response = FileResponse(
+        handle,
+        as_attachment=not attachment.opens_inline,
+        filename=f"{reference}-{attachment.pk}.{attachment.extension}",
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_clinic
+@require_roles(*services.EXAM_RESULT_ROLES)
+@require_POST
+def attachment_remove(request, pk):
+    attachment = get_object_or_404(_attachments(request), pk=pk)
+    try:
+        services.remove_imaging_attachment(attachment)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.warning(request, _("Pièce retirée."))
+    return redirect("web:imaging-request-detail", pk=attachment.line.request_id)
+
+
+# ---------------------------------------------------------------------------
 # Aides
 # ---------------------------------------------------------------------------
 
@@ -373,6 +571,18 @@ def _get(request, spec, pk):
             "invoice",
         ),
         pk=pk,
+    )
+
+
+def _get_sample(request, pk):
+    return get_object_or_404(
+        LabSample.objects.filter(clinic=request.clinic).select_related("request"), pk=pk
+    )
+
+
+def _attachments(request):
+    return ImagingAttachment.objects.filter(clinic=request.clinic).select_related(
+        "line__request"
     )
 
 

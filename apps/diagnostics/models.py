@@ -7,9 +7,12 @@ cycle de vie et se facture une seule fois :
 - laboratoire : demandée → prélevée → en cours → validée (ou annulée). Les
   résultats sont créés à la demande, un par paramètre d'analyse, avec la valeur
   normale applicable au sexe du patient ; chaque valeur saisie est signalée
-  basse, normale, haute ou anormale (``flag_result``) ;
+  basse, normale, haute ou anormale (``flag_result``). Le prélèvement crée un
+  échantillon étiqueté par type (sang, urines…) ; un échantillon rejeté doit
+  être prélevé à nouveau avant la validation ;
 - imagerie : demandée → en cours → validée (ou annulée). Chaque examen porte
-  son compte rendu, pré-rempli à partir du modèle du catalogue.
+  son compte rendu, pré-rempli à partir du modèle du catalogue, et ses pièces
+  jointes (clichés, compte rendu signé).
 
 Les règles (création, saisie, validation) vivent dans
 ``apps.diagnostics.services``.
@@ -18,6 +21,7 @@ Les règles (création, saisie, validation) vivent dans
 from __future__ import annotations
 
 import re
+import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -25,7 +29,9 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.catalog.models import LabTest
 from apps.common.models import BaseModel, CommentMixin
+from apps.common.validators import validate_imaging_file
 
 
 class ExamStatus(models.TextChoices):
@@ -184,6 +190,20 @@ class LabRequest(ExamRequest):
     def abnormal_count(self) -> int:
         return sum(1 for result in self.results.all() if result.is_abnormal)
 
+    def line_ids_to_resample(self) -> set[int]:
+        """Analyses dont tous les échantillons ont été rejetés.
+
+        Une demande sans aucun échantillon (antérieure à leur suivi) n'est pas
+        concernée.
+        """
+        sampled, usable = set(), set()
+        for sample in self.samples.prefetch_related("lines"):
+            ids = {line.pk for line in sample.lines.all()}
+            sampled |= ids
+            if not sample.is_rejected:
+                usable |= ids
+        return sampled - usable
+
 
 class LabRequestLine(models.Model):
     """Analyse demandée, avec son prix au moment de la demande."""
@@ -212,6 +232,79 @@ class LabRequestLine(models.Model):
 
     def __str__(self):
         return self.label
+
+
+class LabSample(BaseModel):
+    """Échantillon prélevé (``ECH-AAAA-00001``), identifié par son étiquette."""
+
+    class Status(models.TextChoices):
+        COLLECTED = "COLLECTED", _("Prélevé")
+        REJECTED = "REJECTED", _("Rejeté")
+
+    request = models.ForeignKey(
+        LabRequest,
+        verbose_name=_("demande"),
+        on_delete=models.CASCADE,
+        related_name="samples",
+    )
+    lines = models.ManyToManyField(
+        LabRequestLine, verbose_name=_("analyses"), related_name="samples"
+    )
+    reference = models.CharField(_("référence"), max_length=32, editable=False)
+    sample_type = models.CharField(
+        _("type de prélèvement"), max_length=8, choices=LabTest.SampleType.choices
+    )
+    container_code = models.CharField(
+        _("code du tube"),
+        max_length=40,
+        blank=True,
+        help_text=_("Code pré-imprimé sur le tube ou le flacon, s'il existe."),
+    )
+    status = models.CharField(
+        _("statut"), max_length=12, choices=Status.choices, default=Status.COLLECTED
+    )
+    collected_at = models.DateTimeField(_("prélevé le"), default=timezone.now)
+    collected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("prélevé par"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    rejected_at = models.DateTimeField(_("rejeté le"), null=True, blank=True)
+    rejected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("rejeté par"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    rejection_reason = models.CharField(_("motif du rejet"), max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = _("échantillon")
+        verbose_name_plural = _("échantillons")
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["clinic", "reference"],
+                name="uniq_lab_sample_reference_per_clinic",
+            ),
+            models.UniqueConstraint(
+                fields=["clinic", "container_code"],
+                condition=~models.Q(container_code=""),
+                name="uniq_lab_sample_container_per_clinic",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.reference} — {self.get_sample_type_display()}"
+
+    @property
+    def is_rejected(self) -> bool:
+        return self.status == self.Status.REJECTED
 
 
 class LabResult(models.Model):
@@ -386,3 +479,58 @@ class ImagingRequestLine(models.Model):
     @property
     def is_reported(self) -> bool:
         return bool(self.findings.strip() or self.conclusion.strip())
+
+
+def imaging_upload_path(instance, filename):
+    """Chemin de stockage non devinable : le nom d'origine n'y figure pas."""
+    extension = filename.rsplit(".", 1)[-1].lower()
+    return f"imaging/{instance.line.request_id}/{uuid.uuid4().hex}.{extension}"
+
+
+class ImagingAttachment(BaseModel):
+    """Pièce jointe d'un examen : cliché, compte rendu signé…"""
+
+    class Kind(models.TextChoices):
+        IMAGE = "IMAGE", _("Cliché")
+        REPORT = "REPORT", _("Compte rendu signé")
+        OTHER = "OTHER", _("Autre")
+
+    #: Formats affichés par le navigateur ; les autres sont téléchargés.
+    PICTURE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp"})
+    INLINE_EXTENSIONS = PICTURE_EXTENSIONS | {"pdf"}
+
+    line = models.ForeignKey(
+        ImagingRequestLine,
+        verbose_name=_("examen"),
+        on_delete=models.CASCADE,
+        related_name="attachments",
+    )
+    kind = models.CharField(
+        _("nature"), max_length=8, choices=Kind.choices, default=Kind.IMAGE
+    )
+    title = models.CharField(_("intitulé"), max_length=160)
+    file = models.FileField(
+        _("fichier"),
+        upload_to=imaging_upload_path,
+        validators=[validate_imaging_file],
+    )
+
+    class Meta:
+        verbose_name = _("pièce d'imagerie")
+        verbose_name_plural = _("pièces d'imagerie")
+        ordering = ["line_id", "id"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def extension(self) -> str:
+        return self.file.name.rsplit(".", 1)[-1].lower() if self.file else ""
+
+    @property
+    def is_picture(self) -> bool:
+        return self.extension in self.PICTURE_EXTENSIONS
+
+    @property
+    def opens_inline(self) -> bool:
+        return self.extension in self.INLINE_EXTENSIONS

@@ -1,0 +1,43 @@
+{% load i18n %}
+<section class="card" id="pieces">
+    <div class="card__header"><h2>{% translate "Clichés et pièces jointes" %}</h2></div>
+    {% if attachments %}
+        <ul class="attachments">
+            {% for attachment in attachments %}
+                <li class="attachment">
+                    <a href="{% url 'web:imaging-attachment' attachment.pk %}" target="_blank" rel="noopener">
+                        {% if attachment.is_picture %}
+                            <img src="{% url 'web:imaging-attachment' attachment.pk %}" alt="{{ attachment.title }}" loading="lazy">
+                        {% else %}
+                            <span class="attachment__type">{{ attachment.extension|upper }}</span>
+                        {% endif %}
+                        <span>{{ attachment.title }}</span>
+                    </a>
+                    <div class="muted small">{{ attachment.get_kind_display }} · {{ attachment.line.label }}</div>
+                    <div class="muted small">{{ attachment.created_at|date:"d/m/Y H:i" }}{% if attachment.created_by %} — {{ attachment.created_by.full_name }}{% endif %}</div>
+                    {% if can_enter %}
+                        <form method="post" action="{% url 'web:imaging-attachment-remove' attachment.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--ghost btn--sm">{% translate "Retirer" %}</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty">{% translate "Aucune pièce jointe." %}</p>
+    {% endif %}
+    {% if attachment_form %}
+        <form method="post" enctype="multipart/form-data" action="{% url 'web:imaging-attachment-add' exam_request.pk %}">
+            {% csrf_token %}
+            <div class="form-grid">
+                {% include "includes/field.html" with field=attachment_form.line %}
+                {% include "includes/field.html" with field=attachment_form.kind %}
+                {% include "includes/field.html" with field=attachment_form.title %}
+                {% include "includes/field.html" with field=attachment_form.files %}
+            </div>
+            {% if can_enter %}<p class="field__help">{% translate "Enregistrez d'abord le compte rendu en cours de saisie : l'ajout recharge la page." %}</p>{% endif %}
+            <div class="form-actions"><button type="submit" class="btn">{% translate "Joindre" %}</button></div>
+        </form>
+    {% endif %}
+</section>

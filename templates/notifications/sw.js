@@ -42,14 +42,14 @@ self.addEventListener("push", (event) => {
   );
 });
 
-/* Clic : ouvre le casier de notifications du back-office. */
+/* Clic : ouvre la page concernée (à défaut, le casier de notifications). */
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/notifications/";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if (client.url.includes("/notifications") && "focus" in client) {
+        if (new URL(client.url).pathname === url && "focus" in client) {
           return client.focus();
         }
       }

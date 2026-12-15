@@ -36,6 +36,7 @@ class Notification(BaseModel):
     class Category(models.TextChoices):
         APPOINTMENT_REMINDER = "APPOINTMENT_REMINDER", _("Rappel de rendez-vous")
         AGENDA_DIGEST = "AGENDA_DIGEST", _("Agenda du jour")
+        EXAM_RESULT = "EXAM_RESULT", _("Résultat d'examen")
         SYSTEM = "SYSTEM", _("Information")
 
     class Status(models.TextChoices):
@@ -82,6 +83,12 @@ class Notification(BaseModel):
     )
     title = models.CharField(_("objet"), max_length=140)
     body = models.TextField(_("message"))
+    link = models.CharField(
+        _("lien"),
+        max_length=255,
+        blank=True,
+        help_text=_("Chemin interne de la page concernée (canal back-office)."),
+    )
     # Instantanés au moment de la mise en file d'attente : le destinataire peut
     # changer de numéro ou d'e-mail après coup, le message envoyé reste tracé.
     phone = models.CharField(_("téléphone"), max_length=20, blank=True)

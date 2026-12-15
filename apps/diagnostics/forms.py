@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django import forms
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import Membership
@@ -10,7 +11,7 @@ from apps.appointments.forms import practitioners_of
 from apps.catalog.models import ImagingExam, LabTest
 from apps.patients.models import Patient
 
-from .models import ExamStatus
+from .models import ExamStatus, ImagingAttachment, ImagingRequestLine
 
 
 class _ExamRequestForm(forms.Form):
@@ -121,7 +122,10 @@ class ExamFilterForm(forms.Form):
         label=_("Recherche"),
         required=False,
         widget=forms.TextInput(
-            attrs={"class": "form-control", "placeholder": _("Patient, référence…")}
+            attrs={
+                "class": "form-control",
+                "placeholder": _("Patient, référence, code échantillon…"),
+            }
         ),
     )
     status = forms.ChoiceField(
@@ -139,3 +143,55 @@ class ExamCancelForm(forms.Form):
         max_length=255,
         widget=forms.TextInput(attrs={"class": "form-control"}),
     )
+
+
+class SampleRejectForm(forms.Form):
+    reason = forms.CharField(
+        label=_("Motif du rejet"),
+        max_length=255,
+        widget=forms.TextInput(
+            attrs={"class": "form-control", "placeholder": _("Hémolysé, insuffisant…")}
+        ),
+    )
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    """Plusieurs fichiers dans un seul champ ; renvoie toujours une liste."""
+
+    widget = MultipleFileInput
+
+    def clean(self, data, initial=None):
+        files = data if isinstance(data, (list, tuple)) else [data]
+        return [super(MultipleFileField, self).clean(file, initial) for file in files]
+
+
+class ImagingAttachmentForm(forms.Form):
+    """Dépôt de clichés ou du compte rendu signé (contrôlés par le service)."""
+
+    line = forms.ModelChoiceField(
+        queryset=ImagingRequestLine.objects.none(), label=_("Examen"), empty_label=None
+    )
+    kind = forms.ChoiceField(label=_("Nature"), choices=ImagingAttachment.Kind.choices)
+    title = forms.CharField(
+        label=_("Intitulé"),
+        required=False,
+        max_length=150,
+        help_text=_("À défaut, le nom du fichier."),
+    )
+    files = MultipleFileField(label=_("Fichiers"))
+
+    def __init__(self, *args, exam_request, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["line"].queryset = exam_request.lines.all()
+        self.fields["files"].help_text = _(
+            "%(extensions)s — %(size)s Mo maximum par fichier."
+        ) % {
+            "extensions": ", ".join(settings.IMAGING_ALLOWED_EXTENSIONS).upper(),
+            "size": settings.MAX_IMAGING_UPLOAD_SIZE_MB,
+        }
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-control"

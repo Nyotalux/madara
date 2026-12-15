@@ -51,6 +51,7 @@ def queue_notification(
     patient=None,
     appointment=None,
     scheduled_for=None,
+    link: str = "",
 ):
     """Prépare une notification, prête à partir au moment convenu.
 
@@ -93,6 +94,7 @@ def queue_notification(
         phone=phone,
         email=email,
         scheduled_for=scheduled_for,
+        link=link,
     )
     notification.full_clean()
     notification.save()
@@ -230,7 +232,7 @@ def _webpush_fanout(notification) -> int:
             auth=subscription.auth,
             title=notification.title,
             body=notification.body,
-            url="/notifications/",
+            url=notification.link or "/notifications/",
         )
         if ok:
             delivered += 1

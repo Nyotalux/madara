@@ -193,6 +193,10 @@ UPLOAD_ALLOWED_EXTENSIONS = [
 ]
 MAX_UPLOAD_SIZE_MB = int(env("MAX_UPLOAD_SIZE_MB", default=15))
 
+# Imagerie : cliches DICOM acceptes, fichiers plus lourds.
+IMAGING_ALLOWED_EXTENSIONS = [*UPLOAD_ALLOWED_EXTENSIONS, "dcm"]
+MAX_IMAGING_UPLOAD_SIZE_MB = int(env("MAX_IMAGING_UPLOAD_SIZE_MB", default=50))
+
 
 # ---------------------------------------------------------------------------
 # API REST (applications mobiles)

@@ -5,11 +5,13 @@ from __future__ import annotations
 from django.contrib import admin
 
 from .models import (
+    ImagingAttachment,
     ImagingRequest,
     ImagingRequestLine,
     LabRequest,
     LabRequestLine,
     LabResult,
+    LabSample,
 )
 
 
@@ -64,3 +66,29 @@ class ImagingRequestAdmin(admin.ModelAdmin):
     raw_id_fields = ("patient", "consultation", "prescriber", "invoice")
     readonly_fields = ("reference", "created_at", "updated_at", "created_by")
     inlines = [ImagingRequestLineInline]
+
+
+@admin.register(LabSample)
+class LabSampleAdmin(admin.ModelAdmin):
+    list_display = (
+        "reference",
+        "request",
+        "sample_type",
+        "status",
+        "collected_at",
+        "collected_by",
+        "clinic",
+    )
+    list_filter = ("status", "sample_type", "clinic")
+    search_fields = ("reference", "container_code", "request__reference")
+    raw_id_fields = ("request", "lines", "collected_by", "rejected_by")
+    readonly_fields = ("reference", "created_at", "updated_at", "created_by")
+
+
+@admin.register(ImagingAttachment)
+class ImagingAttachmentAdmin(admin.ModelAdmin):
+    list_display = ("title", "kind", "line", "created_at", "created_by", "clinic")
+    list_filter = ("kind", "clinic")
+    search_fields = ("title", "line__request__reference")
+    raw_id_fields = ("line",)
+    readonly_fields = ("created_at", "updated_at", "created_by")

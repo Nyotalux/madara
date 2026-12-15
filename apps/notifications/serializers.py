@@ -25,6 +25,7 @@ class NotificationSerializer(serializers.ModelSerializer):
             "status",
             "title",
             "body",
+            "link",
             "is_unread",
             "patient_name",
             "appointment_reference",
