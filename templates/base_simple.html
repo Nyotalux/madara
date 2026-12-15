@@ -1,0 +1,26 @@
+{% load static i18n %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f766e">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="is-public">
+<a class="skip-link" href="#contenu">{% translate "Aller au contenu" %}</a>
+
+<div class="public">
+    <div class="brand brand--public">
+        <span class="brand__mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </span>
+        <span class="brand__name">{{ app_name|default:"Madara" }}</span>
+    </div>
+
+    <main id="contenu" class="public__body">
+        {% block content %}{% endblock %}
+    </main>
+</div>
+</body>
+</html>
