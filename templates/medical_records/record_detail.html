@@ -96,7 +96,7 @@
                                 </td>
                                 <td>{{ document.document_date|date:"d/m/Y"|default:"—" }}</td>
                                 <td>
-                                    <a class="mono small" href="/{{ media_url }}{{ document.file.name }}" target="_blank" rel="noopener">
+                                    <a class="mono small" href="{% url 'web:medical-document' document.pk %}" target="_blank" rel="noopener">
                                         {{ document.filename|default:"—" }}
                                     </a>
                                 </td>

@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from apps.common.decorators import require_clinic, require_roles
+from apps.common.private_files import private_file_response
 from apps.patients.models import Patient
 
 from . import services
@@ -127,6 +128,18 @@ def document_add(request, pk):
 
 @login_required
 @require_clinic
+@require_roles(*READ_ROLES)
+def document_open(request, pk):
+    """Sert une pièce après contrôle de la clinique et du rôle."""
+    document = get_object_or_404(
+        MedicalDocument.objects.filter(clinic=request.clinic).select_related("record"),
+        pk=pk,
+    )
+    return private_file_response(document.file, basename=document.download_basename)
+
+
+@login_required
+@require_clinic
 @require_roles(*WRITE_ROLES)
 def document_delete(request, pk):
     document = get_object_or_404(
@@ -218,13 +231,7 @@ def share_revoke(request, pk):
 
 def shared_record(request, token):
     """Consultation en lecture seule d'un dossier via un lien de partage valide."""
-    share = (
-        MedicalRecordShare.all_objects.filter(token=token)
-        .select_related("record", "record__patient", "record__clinic")
-        .first()
-    )
-    if share is None or not share.is_valid:
-        raise Http404(_("Ce lien de partage est introuvable ou expiré."))
+    share = _valid_share(token)
     record = share.record
     return render(
         request,
@@ -234,9 +241,36 @@ def shared_record(request, token):
             "record": record,
             "patient": record.patient,
             "clinic": record.patient.clinic,
-            "documents": record.documents.filter(is_active=True),
+            "documents": _shared_documents(share),
         },
     )
+
+
+def shared_document(request, token, pk):
+    """Pièce d'un dossier partagé : lisible tant que le lien est valide."""
+    document = get_object_or_404(_shared_documents(_valid_share(token)), pk=pk)
+    return private_file_response(document.file, basename=document.download_basename)
+
+
+def _valid_share(token) -> MedicalRecordShare:
+    share = (
+        MedicalRecordShare.all_objects.filter(token=token)
+        .select_related("record", "record__patient", "record__clinic")
+        .first()
+    )
+    if share is None or not share.is_valid:
+        raise Http404(_("Ce lien de partage est introuvable ou expiré."))
+    return share
+
+
+def _shared_documents(share):
+    """Pièces actives du seul dossier partagé.
+
+    ``all_objects`` : le lecteur peut être connecté dans une autre clinique.
+    """
+    return MedicalDocument.all_objects.filter(
+        record=share.record, is_active=True
+    ).select_related("record")
 
 
 # ---------------------------------------------------------------------------

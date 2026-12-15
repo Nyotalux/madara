@@ -167,9 +167,9 @@ clôture, annulation) et `apps/medical_records/services.py` (pièces, partages).
 | Ordonnance : rédaction et version imprimable | `/consultations/{id}/ordonnance/`, `/ordonnances/{id}/imprimer/` |
 | Dossier médical du patient | `/patients/{id}/dossier/` |
 | Antécédents structurés | `/patients/{id}/dossier/modifier/` |
-| Pièces jointes | `/patients/{id}/dossier/document/`, `/dossiers/documents/{id}/retirer/` |
+| Pièces jointes : ajout, lecture, retrait | `/patients/{id}/dossier/document/`, `/dossiers/documents/{id}/`, `/dossiers/documents/{id}/retirer/` |
 | Partage temporaire | `/patients/{id}/dossier/partage/`, `/dossiers/partages/{id}/revoquer/` |
-| Accès public en lecture seule (jeton) | `/dossier/partage/{uuid}/` |
+| Accès public en lecture seule (jeton) | `/dossier/partage/{uuid}/`, `/dossier/partage/{uuid}/documents/{id}/` |
 
 API : `/api/v1/consultations/` (+ `?status=`, `?kind=`, `?patient=`, `?practitioner=`),
 `…/{id}/complete/`, `…/{id}/cancel/`, `/api/v1/prescriptions/` (+ `?consultation=`),
@@ -181,6 +181,21 @@ Cloisonnement : la lecture est ouverte à `ADMIN`, `RECEPTION`, `DOCTOR` et `NUR
 l'écriture des actes médicaux (consultation, ordonnance) est réservée à `DOCTOR`,
 `NURSE` et `ADMIN`, celle du dossier (antécédents, pièces, partages) inclut
 `RECEPTION`. `ACCOUNTANT` est exclu partout.
+
+### Fichiers médicaux privés
+
+Les pièces du dossier et de l'imagerie sont stockées dans `PRIVATE_MEDIA_ROOT`
+(`private_media/` par défaut), hors de `MEDIA_ROOT`. Elles n'ont pas d'URL directe :
+chaque lecture passe par une vue qui vérifie la clinique et le rôle, ou la validité du
+lien de partage. Le serveur web ne doit jamais publier ce dossier, et les sauvegardes
+doivent l'inclure.
+
+Sur une installation existante, déplacer une fois les anciens fichiers :
+
+```bash
+python manage.py move_private_media --dry-run   # compte seulement
+python manage.py move_private_media
+```
 
 ### Laboratoire et imagerie
 
@@ -241,6 +256,7 @@ curl http://127.0.0.1:8765/api/v1/clinics/current/ \
 | `GET`/`POST` | `/api/v1/prescriptions/` | ordonnances et leurs lignes |
 | `GET`/`PATCH` | `/api/v1/medical-records/` | antécédents du dossier médical |
 | `GET`/`POST` | `/api/v1/medical-documents/` | pièces jointes (multipart) |
+| `GET` | `/api/v1/medical-documents/{id}/download/` | fichier d'une pièce (jeton requis) |
 | `GET`/`POST` | `/api/v1/medical-shares/` | liens de partage temporaires |
 | `GET` | `/api/v1/notifications/` | notifications de l'utilisateur connecté |
 | `POST` | `/api/v1/notifications/{id}/read/` | marquer une notification lue |

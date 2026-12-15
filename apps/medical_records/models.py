@@ -19,6 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.accounts.models import Membership
 from apps.common.models import BaseModel, CommentMixin
 from apps.common.numbers import next_sequence
+from apps.common.private_files import private_storage
 from apps.common.validators import validate_document_file
 from apps.patients.models import Patient
 
@@ -184,6 +185,7 @@ class MedicalDocument(BaseModel):
     file = models.FileField(
         _("fichier"),
         upload_to=document_upload_path,
+        storage=private_storage,
         validators=[validate_document_file],
     )
     document_date = models.DateField(_("date du document"), null=True, blank=True)
@@ -225,6 +227,11 @@ class MedicalDocument(BaseModel):
     def extension(self) -> str:
         name = self.file.name if self.file else ""
         return name.rsplit(".", 1)[-1].lower() if "." in name else ""
+
+    @property
+    def download_basename(self) -> str:
+        """Nom proposé au téléchargement, sans donnée nominative."""
+        return f"{self.record.reference or 'document'}-{self.pk}"
 
     @property
     def category_css(self) -> str:

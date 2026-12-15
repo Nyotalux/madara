@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import status as http_status
 from rest_framework.decorators import action
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
@@ -14,6 +16,7 @@ from apps.common.permissions import (
     CanWriteClinicalData,
     IsActiveMember,
 )
+from apps.common.private_files import private_file_response
 
 from .models import MedicalDocument, MedicalRecord, MedicalRecordShare
 from .serializers import (
@@ -74,6 +77,13 @@ class MedicalRecordViewSet(ClinicContextMixin, ModelViewSet):
         )
 
 
+class AnyAcceptNegotiation(DefaultContentNegotiation):
+    """Ignore ``Accept`` : un lecteur d'images n'y annonce pas de JSON (406 sinon)."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
+
+
 @extend_schema_view(
     list=extend_schema(
         summary="Lister les documents médicaux",
@@ -117,6 +127,15 @@ class MedicalDocumentViewSet(ClinicContextMixin, ModelViewSet):
             self.get_serializer(document).data,
             status=http_status.HTTP_201_CREATED,
         )
+
+    @extend_schema(
+        summary="Télécharger le fichier d'un document",
+        responses={(200, "application/octet-stream"): OpenApiTypes.BINARY},
+    )
+    @action(detail=True, methods=["get"], content_negotiation_class=AnyAcceptNegotiation)
+    def download(self, request, pk=None):
+        document = self.get_object()
+        return private_file_response(document.file, basename=document.download_basename)
 
 
 @extend_schema_view(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.reverse import reverse
 
 from .models import MedicalDocument, MedicalRecord, MedicalRecordShare
 
@@ -101,6 +102,16 @@ class MedicalDocumentSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "is_active", "created_at", "updated_at"]
+
+    def to_representation(self, instance):
+        """``file`` pointe vers le téléchargement authentifié, jamais le stockage."""
+        data = super().to_representation(instance)
+        data["file"] = reverse(
+            "medical-document-download",
+            kwargs={"pk": instance.pk},
+            request=self.context.get("request"),
+        )
+        return data
 
     def get_uploaded_by(self, obj) -> str:
         return obj.created_by.full_name if obj.created_by_id else ""

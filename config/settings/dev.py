@@ -1,7 +1,7 @@
 """Réglages de développement local."""
 
 from .base import *  # noqa: F403
-from .base import TEMPLATES, env
+from .base import PRIVATE_STORAGE, TEMPLATES, env
 
 DEBUG = env.bool("DEBUG", default=True)
 
@@ -16,6 +16,7 @@ EMAIL_BACKEND = env(
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "private": PRIVATE_STORAGE,
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 

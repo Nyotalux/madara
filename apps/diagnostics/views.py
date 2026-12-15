@@ -14,7 +14,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -24,6 +24,7 @@ from django.views.decorators.http import require_POST
 from apps.common.barcodes import code128_svg
 from apps.common.decorators import require_clinic, require_roles
 from apps.common.pagination import paginate
+from apps.common.private_files import private_file_response
 from apps.consultations.models import Consultation
 from apps.patients.models import Patient
 
@@ -515,23 +516,10 @@ def attachment_add(request, pk):
 @require_clinic
 @require_roles(*services.EXAM_READ_ROLES)
 def attachment_open(request, pk):
-    """Sert le fichier après contrôle de la clinique et du rôle.
-
-    Les clichés ne passent jamais par une URL publique de ``MEDIA_URL``.
-    """
+    """Sert le fichier après contrôle de la clinique et du rôle."""
     attachment = get_object_or_404(_attachments(request), pk=pk)
-    try:
-        handle = attachment.file.open("rb")
-    except FileNotFoundError as exc:
-        raise Http404 from exc
     reference = attachment.line.request.reference
-    response = FileResponse(
-        handle,
-        as_attachment=not attachment.opens_inline,
-        filename=f"{reference}-{attachment.pk}.{attachment.extension}",
-    )
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return private_file_response(attachment.file, basename=f"{reference}-{attachment.pk}")
 
 
 @login_required

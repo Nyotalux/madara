@@ -29,6 +29,11 @@ urlpatterns = [
         name="medical-record-share",
     ),
     path(
+        "dossiers/documents/<int:pk>/",
+        views.document_open,
+        name="medical-document",
+    ),
+    path(
         "dossiers/documents/<int:pk>/retirer/",
         views.document_delete,
         name="medical-document-delete",
@@ -43,5 +48,10 @@ urlpatterns = [
         "dossier/partage/<uuid:token>/",
         views.shared_record,
         name="medical-record-shared",
+    ),
+    path(
+        "dossier/partage/<uuid:token>/documents/<int:pk>/",
+        views.shared_document,
+        name="medical-record-shared-document",
     ),
 ]

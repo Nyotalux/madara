@@ -31,6 +31,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import LabTest
 from apps.common.models import BaseModel, CommentMixin
+from apps.common.private_files import private_storage
 from apps.common.validators import validate_imaging_file
 
 
@@ -495,9 +496,8 @@ class ImagingAttachment(BaseModel):
         REPORT = "REPORT", _("Compte rendu signé")
         OTHER = "OTHER", _("Autre")
 
-    #: Formats affichés par le navigateur ; les autres sont téléchargés.
+    #: Formats affichables en miniature.
     PICTURE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp"})
-    INLINE_EXTENSIONS = PICTURE_EXTENSIONS | {"pdf"}
 
     line = models.ForeignKey(
         ImagingRequestLine,
@@ -512,6 +512,7 @@ class ImagingAttachment(BaseModel):
     file = models.FileField(
         _("fichier"),
         upload_to=imaging_upload_path,
+        storage=private_storage,
         validators=[validate_imaging_file],
     )
 
@@ -530,7 +531,3 @@ class ImagingAttachment(BaseModel):
     @property
     def is_picture(self) -> bool:
         return self.extension in self.PICTURE_EXTENSIONS
-
-    @property
-    def opens_inline(self) -> bool:
-        return self.extension in self.INLINE_EXTENSIONS
