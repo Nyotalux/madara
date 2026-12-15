@@ -22,7 +22,7 @@
     </div>
 {% endif %}
 
-<div class="alert">
+<div class="alert alert--warn">
     {% translate "La consultation reste dans l'historique du patient, mais elle est marquée comme annulée et ne peut plus être modifiée." %}
 </div>
 
@@ -34,7 +34,7 @@
         <p class="field__help">{% translate "Ex. : patient parti, erreur de saisie, acte non réalisé…" %}</p>
     </fieldset>
     <div class="form-actions">
-        <button type="submit" class="btn btn--primary">{% translate "Annuler la consultation" %}</button>
+        <button type="submit" class="btn btn--danger">{% translate "Annuler la consultation" %}</button>
         <a class="btn" href="{% url 'web:consultation-detail' consultation.pk %}">{% translate "Retour" %}</a>
     </div>
 </form>

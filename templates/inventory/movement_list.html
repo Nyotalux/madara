@@ -60,8 +60,8 @@
                 <span class="muted">({{ movement.product.reference }})</span>
             </td>
             <td>{{ movement.get_kind_display }}</td>
-            <td>{{ movement.quantity_display }} {{ movement.product.unit }}</td>
-            <td>{{ movement.stock_before|floatformat:"-2" }} → {{ movement.stock_after|floatformat:"-2" }}</td>
+            <td>{{ movement.quantity|floatformat:"-2g" }} {{ movement.product.unit }}</td>
+            <td>{{ movement.stock_before|floatformat:"-2g" }} → {{ movement.stock_after|floatformat:"-2g" }}</td>
             <td>{{ movement.reason|default:"—" }}</td>
         </tr>
         {% endfor %}
@@ -69,6 +69,6 @@
 </table>
 {% include "includes/pagination.html" %}
 {% else %}
-<p class="muted">{% translate "Aucun mouvement pour ces filtres." %}</p>
+<p class="empty empty--block">{% translate "Aucun mouvement pour ces filtres." %}</p>
 {% endif %}
 {% endblock %}

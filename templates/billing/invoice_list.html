@@ -23,11 +23,11 @@
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Encaissé ce mois" %}</p>
-        <p class="card__value">{{ stats.collected_month }}</p>
+        <p class="card__value">{{ stats.collected_month|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Reste à encaisser" %}</p>
-        <p class="card__value">{{ stats.outstanding }}</p>
+        <p class="card__value">{{ stats.outstanding|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
 </section>
 
@@ -62,7 +62,7 @@
             <th>{% translate "État" %}</th>
             <th>{% translate "Émission" %}</th>
             <th>{% translate "Échéance" %}</th>
-            <th>{% translate "Reste à payer" %}</th>
+            <th class="num">{% translate "Reste à payer" %}</th>
         </tr>
     </thead>
     <tbody>
@@ -75,13 +75,13 @@
             </td>
             <td>{{ invoice.issued_at|date:"d/m/Y"|default:"—" }}</td>
             <td>{{ invoice.due_at|date:"d/m/Y"|default:"—" }}</td>
-            <td>{{ invoice.amount_due }}</td>
+            <td class="num">{{ invoice.amount_due|floatformat:"2g" }}</td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
 {% include "includes/pagination.html" %}
 {% else %}
-<p class="muted">{% translate "Aucune facture pour ces filtres." %}</p>
+<p class="empty empty--block">{% translate "Aucune facture pour ces filtres." %}</p>
 {% endif %}
 {% endblock %}

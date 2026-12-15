@@ -4,6 +4,7 @@
 {% block title %}{% translate "Fiche de consultation" %} {{ consultation.reference }} — {{ clinic.name }}{% endblock %}
 
 {% block content %}
+{% include "includes/print_bar.html" %}
 <article class="card print-sheet">
     <header class="card__header">
         <div>
@@ -84,7 +85,7 @@
     {% if acts %}
     <section class="sheet-section">
         <h3>{% translate "Actes réalisés" %}</h3>
-        <ul>{% for performed in acts %}<li>{{ performed.label }}{% if performed.quantity != 1 %} × {{ performed.quantity|floatformat:"-2" }}{% endif %}</li>{% endfor %}</ul>
+        <ul>{% for performed in acts %}<li>{{ performed.label }}{% if performed.quantity != 1 %} × {{ performed.quantity|floatformat:"-2g" }}{% endif %}</li>{% endfor %}</ul>
     </section>
     {% endif %}
 

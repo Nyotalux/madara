@@ -32,19 +32,19 @@
 <section class="grid grid--4">
     <div class="card card--stat">
         <p class="card__label">{% translate "Stock disponible" %}</p>
-        <p class="card__value">{{ product.stock_quantity|floatformat:"-2" }} {{ product.unit }}</p>
+        <p class="card__value">{{ product.stock_quantity|floatformat:"-2g" }} {{ product.unit }}</p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Seuil d'alerte" %}</p>
-        <p class="card__value">{{ product.low_stock_threshold|floatformat:"-2" }}</p>
+        <p class="card__value">{{ product.low_stock_threshold|floatformat:"-2g" }}</p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Prix d'achat / vente" %}</p>
-        <p class="card__value">{{ product.purchase_price|floatformat:2 }} / {{ product.sale_price|floatformat:2 }}</p>
+        <p class="card__value">{{ product.purchase_price|floatformat:"2g" }} / {{ product.sale_price|floatformat:"2g" }}</p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Valeur du stock" %}</p>
-        <p class="card__value">{{ product.stock_value|floatformat:2 }}</p>
+        <p class="card__value">{{ product.stock_value|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
 </section>
 
@@ -62,8 +62,8 @@
         <tr>
             <th>{% translate "Type" %}</th>
             <th>{% translate "Quantité" %}</th>
-            <th>{% translate "Stock avant" %}</th>
-            <th>{% translate "Stock après" %}</th>
+            <th class="num">{% translate "Stock avant" %}</th>
+            <th class="num">{% translate "Stock après" %}</th>
             <th>{% translate "Motif" %}</th>
             <th>{% translate "Le" %}</th>
         </tr>
@@ -72,9 +72,9 @@
         {% for movement in movements %}
         <tr>
             <td>{{ movement.get_kind_display }}</td>
-            <td>{{ movement.quantity_display }} {{ product.unit }}</td>
-            <td>{{ movement.stock_before|floatformat:"-2" }}</td>
-            <td>{{ movement.stock_after|floatformat:"-2" }}</td>
+            <td>{{ movement.quantity|floatformat:"-2g" }} {{ product.unit }}</td>
+            <td class="num">{{ movement.stock_before|floatformat:"-2g" }}</td>
+            <td class="num">{{ movement.stock_after|floatformat:"-2g" }}</td>
             <td>{{ movement.reason|default:"—" }}</td>
             <td>{{ movement.moved_at|date:"d/m/Y H:i" }}</td>
         </tr>
@@ -82,6 +82,6 @@
     </tbody>
 </table>
 {% else %}
-<p class="muted">{% translate "Aucun mouvement enregistré." %}</p>
+<p class="empty empty--block">{% translate "Aucun mouvement enregistré." %}</p>
 {% endif %}
 {% endblock %}

@@ -109,7 +109,7 @@ def profile(request):
     else:
         form = UserProfileForm(instance=request.user)
 
-    password_form = PasswordChangeForm(user=request.user)
+    password_form = _password_form(request.user)
 
     return render(
         request,
@@ -118,9 +118,18 @@ def profile(request):
     )
 
 
+def _password_form(user, data=None):
+    """Sans ``autofocus`` : il ferait défiler le profil jusqu'au mot de passe."""
+    form = PasswordChangeForm(user=user, data=data)
+    form.fields["old_password"].widget.attrs.pop("autofocus", None)
+    return form
+
+
 @login_required
 def change_password(request):
-    form = PasswordChangeForm(user=request.user, data=request.POST)
+    form = _password_form(
+        request.user, request.POST if request.method == "POST" else None
+    )
     if form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)

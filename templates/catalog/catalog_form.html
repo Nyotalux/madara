@@ -35,10 +35,10 @@
         <p class="muted small">{% translate "Intervalle chiffré « 3.5-5.5 », seuil « <200 » ou « >60 », ou valeur attendue (« Négatif »). Les colonnes homme / femme sont facultatives." %}</p>
         {{ formset.management_form }}
         {% if formset.non_form_errors %}<p class="field__error">{{ formset.non_form_errors.0 }}</p>{% endif %}
-        <table class="table">
+        <table class="table table--inputs">
             <thead>
                 <tr>
-                    <th>{% translate "Ordre" %}</th>
+                    <th class="col-sm">{% translate "Ordre" %}</th>
                     <th>{% translate "Paramètre" %}</th>
                     <th>{% translate "Unité" %}</th>
                     <th>{% translate "Type" %}</th>

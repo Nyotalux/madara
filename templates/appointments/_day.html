@@ -2,7 +2,7 @@
 {# Journée : liste horodée des rendez-vous filtrés. #}
 <section class="card">
     <div class="card__header">
-        <h2>{{ day|date:"l d F Y"|title }}</h2>
+        <h2>{{ day|date:"l j F Y"|capfirst }}</h2>
         <span class="muted">
             {% blocktranslate count counter=appointments|length %}1 rendez-vous{% plural %}{{ counter }} rendez-vous{% endblocktranslate %}
             {% if selected_practitioner %} — {{ selected_practitioner.user.full_name }}{% endif %}

@@ -199,6 +199,11 @@ def appointment_detail(request, pk):
         .order_by("-start_at")[:5]
     )
     labels = dict(Appointment.Status.choices)
+    # « Annulé » et « Absent » ne sont pas des étapes : visibles seulement s'ils
+    # décrivent l'état actuel.
+    steps = list(STATUS_FLOW)
+    if appointment.status not in steps:
+        steps.append(appointment.status)
     timeline = [
         {
             "value": value,
@@ -206,7 +211,7 @@ def appointment_detail(request, pk):
             "is_current": value == appointment.status,
             "is_past": _status_order(value) <= _status_order(appointment.status),
         }
-        for value in Appointment.Status.values
+        for value in steps
     ]
     return render(
         request,
@@ -535,7 +540,6 @@ def _week_days(day, grouped, tz):
         days.append(
             {
                 "date": current_date,
-                "label": current.strftime("%a %d/%m"),
                 "count": len(grouped.get(current_date, [])),
                 "appointments": grouped.get(current_date, []),
             }

@@ -31,8 +31,8 @@
         <h2>{% translate "Contrat" %}</h2>
         <dl class="details">
             <dt>{% translate "Matricule" %}</dt><dd>{{ membership.employee_number|default:"—" }}</dd>
-            <dt>{% translate "Embauche" %}</dt><dd>{{ membership.hire_date|default:"—"|date:"d/m/Y" }}</dd>
-            <dt>{% translate "Fin de contrat" %}</dt><dd>{{ membership.contract_end_date|default:"—"|date:"d/m/Y" }}</dd>
+            <dt>{% translate "Embauche" %}</dt><dd>{{ membership.hire_date|date:"d/m/Y"|default:"—" }}</dd>
+            <dt>{% translate "Fin de contrat" %}</dt><dd>{{ membership.contract_end_date|date:"d/m/Y"|default:"—" }}</dd>
         </dl>
     </article>
 </section>

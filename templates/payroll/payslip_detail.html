@@ -13,7 +13,7 @@
     </div>
     <div>
         {% if can_write and payslip.status == 'DRAFT' %}
-            <a class="btn btn--primary" href="{% url 'web:payslip-edit' payslip.pk %}">{% translate "Modifier" %}</a>
+            <a class="btn" href="{% url 'web:payslip-edit' payslip.pk %}">{% translate "Modifier" %}</a>
             <form method="post" action="{% url 'web:payslip-pay' payslip.pk %}" class="d-inline">
                 {% csrf_token %}
                 <button type="submit" class="btn btn--primary">{% translate "Payer" %}</button>
@@ -21,7 +21,7 @@
             <form method="post" action="{% url 'web:payslip-cancel' payslip.pk %}" class="d-inline">
                 {% csrf_token %}
                 <input type="hidden" name="reason" value="">
-                <button type="submit" class="btn btn--ghost">{% translate "Annuler" %}</button>
+                <button type="submit" class="btn btn--danger">{% translate "Annuler le bulletin" %}</button>
             </form>
         {% endif %}
         <a class="btn btn--ghost" href="{% url 'web:period-detail' payslip.period %}">{% translate "Période" %}</a>
@@ -31,19 +31,19 @@
 <section class="grid grid--4">
     <div class="card card--stat">
         <p class="card__label">{% translate "Salaire de base" %}</p>
-        <p class="card__value">{{ payslip.base_amount|floatformat:2 }}</p>
+        <p class="card__value">{{ payslip.base_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Primes" %}</p>
-        <p class="card__value">{{ payslip.bonus_amount|floatformat:2 }}</p>
+        <p class="card__value">{{ payslip.bonus_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Retenues" %}</p>
-        <p class="card__value">{{ payslip.deduction_amount|floatformat:2 }}</p>
+        <p class="card__value">{{ payslip.deduction_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Net à payer" %}</p>
-        <p class="card__value">{{ payslip.net_amount|floatformat:2 }}</p>
+        <p class="card__value">{{ payslip.net_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
 </section>
 
@@ -63,7 +63,7 @@
         <tr>
             <th>{% translate "Type" %}</th>
             <th>{% translate "Libellé" %}</th>
-            <th>{% translate "Montant" %}</th>
+            <th class="num">{% translate "Montant" %}</th>
         </tr>
     </thead>
     <tbody>
@@ -71,12 +71,12 @@
         <tr>
             <td>{{ bonus.get_kind_display }}</td>
             <td>{{ bonus.label }}</td>
-            <td>{{ bonus.signed_amount|floatformat:2 }}</td>
+            <td class="num">{{ bonus.signed_amount|floatformat:"2g" }}</td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
 {% else %}
-<p class="muted">{% translate "Aucune prime ni retenue pour cette période." %}</p>
+<p class="empty empty--block">{% translate "Aucune prime ni retenue pour cette période." %}</p>
 {% endif %}
 {% endblock %}

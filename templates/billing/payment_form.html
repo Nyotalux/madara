@@ -7,12 +7,12 @@
 <header class="page__header">
     <div>
         <h1>{% translate "Encaisser" %} {{ invoice.reference }}</h1>
-        <p class="muted">{{ invoice.patient.display_name }} — {% translate "reste à payer" %} : {{ invoice.amount_due }}</p>
+        <p class="muted">{{ invoice.patient.display_name }} — {% translate "reste à payer" %} : {{ invoice.amount_due|floatformat:"2g" }}</p>
     </div>
     <a class="btn btn--ghost" href="{% url 'web:invoice-detail' invoice.pk %}">{% translate "Retour" %}</a>
 </header>
 
-<form method="post" class="card">
+<form method="post" class="card form-narrow">
     {% csrf_token %}
     <div class="filters-grid">
         <p class="field">

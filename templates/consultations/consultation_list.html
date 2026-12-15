@@ -8,7 +8,7 @@
 <div class="page-header">
     <div>
         <h1>{% translate "Consultations" %}</h1>
-        <p class="muted">{{ clinic.name }} — {{ result_count }} {% translate "résultat(s)" %}</p>
+        <p class="muted">{{ current_clinic.name }} — {% blocktranslate count counter=result_count %}1 consultation{% plural %}{{ counter }} consultations{% endblocktranslate %}</p>
     </div>
     <div class="page-header__actions">
         <a class="btn" href="{% url 'web:agenda' %}">{% translate "Agenda" %}</a>
@@ -37,40 +37,38 @@
     </article>
 </section>
 
-<section class="card">
-    <form method="get" class="filters-filters">
-        <div class="filters-grid">
-            <div class="field">
-                <label for="id_q">{{ form.q.label }}</label>
-                {{ form.q }}
-            </div>
-            <div class="field">
-                <label for="id_practitioner">{{ form.practitioner.label }}</label>
-                {{ form.practitioner }}
-            </div>
-            <div class="field">
-                <label for="id_status">{{ form.status.label }}</label>
-                {{ form.status }}
-            </div>
-            <div class="field">
-                <label for="id_kind">{{ form.kind.label }}</label>
-                {{ form.kind }}
-            </div>
-            <div class="field">
-                <label for="id_du">{{ form.du.label }}</label>
-                {{ form.du }}
-            </div>
-            <div class="field">
-                <label for="id_au">{{ form.au.label }}</label>
-                {{ form.au }}
-            </div>
+<form method="get" class="filters-filters">
+    <div class="filters-grid">
+        <div class="field field--full">
+            <label for="id_q">{{ form.q.label }}</label>
+            {{ form.q }}
         </div>
-        <div class="form-actions">
-            <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
-            <a class="btn" href="{% url 'web:consultation-list' %}">{% translate "Réinitialiser" %}</a>
+        <div class="field">
+            <label for="id_practitioner">{{ form.practitioner.label }}</label>
+            {{ form.practitioner }}
         </div>
-    </form>
-</section>
+        <div class="field">
+            <label for="id_status">{{ form.status.label }}</label>
+            {{ form.status }}
+        </div>
+        <div class="field">
+            <label for="id_kind">{{ form.kind.label }}</label>
+            {{ form.kind }}
+        </div>
+        <div class="field">
+            <label for="id_du">{{ form.du.label }}</label>
+            {{ form.du }}
+        </div>
+        <div class="field">
+            <label for="id_au">{{ form.au.label }}</label>
+            {{ form.au }}
+        </div>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
+        <a class="btn" href="{% url 'web:consultation-list' %}">{% translate "Réinitialiser" %}</a>
+    </div>
+</form>
 
 <section class="card">
     {% if consultations %}

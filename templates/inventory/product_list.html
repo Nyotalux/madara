@@ -30,7 +30,7 @@
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Valeur du stock" %}</p>
-        <p class="card__value">{{ stats.stock_value|floatformat:2 }}</p>
+        <p class="card__value">{{ stats.stock_value|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
 </section>
 
@@ -64,7 +64,7 @@
             <th>{% translate "Désignation" %}</th>
             <th>{% translate "Catégorie" %}</th>
             <th>{% translate "Stock" %}</th>
-            <th>{% translate "Prix de vente" %}</th>
+            <th class="num">{% translate "Prix de vente" %}</th>
         </tr>
     </thead>
     <tbody>
@@ -74,18 +74,18 @@
             <td>{{ product.name }}</td>
             <td>{{ product.get_category_display }}</td>
             <td>
-                {{ product.stock_quantity|floatformat:"-2" }} {{ product.unit }}
+                {{ product.stock_quantity|floatformat:"-2g" }} {{ product.unit }}
                 {% if product.is_low_stock %}
                     <span class="badge badge--alert">{% translate "Stock bas" %}</span>
                 {% endif %}
             </td>
-            <td>{{ product.sale_price|floatformat:2 }}</td>
+            <td class="num">{{ product.sale_price|floatformat:"2g" }}</td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
 {% include "includes/pagination.html" %}
 {% else %}
-<p class="muted">{% translate "Aucun produit pour ces filtres." %}</p>
+<p class="empty empty--block">{% translate "Aucun produit pour ces filtres." %}</p>
 {% endif %}
 {% endblock %}

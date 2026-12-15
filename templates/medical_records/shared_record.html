@@ -72,9 +72,7 @@
                         <td>{{ document.title }}</td>
                         <td>{{ document.document_date|date:"d/m/Y"|default:"—" }}</td>
                         <td>
-                            <a class="mono small" href="{% url 'web:medical-record-shared-document' share.token document.pk %}" target="_blank" rel="noopener">
-                                {{ document.filename|default:"—" }}
-                            </a>
+                            <a class="btn btn--sm" href="{% url 'web:medical-record-shared-document' share.token document.pk %}" target="_blank" rel="noopener">{% translate "Ouvrir" %} <span class="muted">{{ document.extension|upper }}</span></a>
                         </td>
                     </tr>
                 {% endfor %}

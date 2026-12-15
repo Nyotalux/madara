@@ -4,7 +4,7 @@
     {% for entry in days %}
         <div class="week__col{% if entry.date == today %} week__col--today{% endif %}">
             <header>
-                <a href="{% url 'web:agenda' %}?date={{ entry.date|date:'Y-m-d' }}">{{ entry.label }}</a>
+                <a href="{% url 'web:agenda' %}?date={{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:"D j/m"|capfirst }}</a>
                 <span class="badge">{{ entry.count }}</span>
             </header>
             {% for appointment in entry.appointments %}

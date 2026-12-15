@@ -16,7 +16,7 @@
     </div>
 </div>
 
-<div class="alert alert--error">
+<div class="alert alert--warn">
     {% translate "Le document ne sera pas supprimé du stockage : il sera simplement retiré du dossier médical." %}
 </div>
 
@@ -33,7 +33,7 @@
 
 <form method="post" class="form-actions">
     {% csrf_token %}
-    <button type="submit" class="btn btn--primary">{% translate "Retirer du dossier" %}</button>
+    <button type="submit" class="btn btn--danger">{% translate "Retirer du dossier" %}</button>
     <a class="btn" href="{% url 'web:medical-record' patient_id %}">{% translate "Annuler" %}</a>
 </form>
 {% endblock %}

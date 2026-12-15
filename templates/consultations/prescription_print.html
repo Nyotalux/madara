@@ -4,6 +4,7 @@
 {% block title %}{% translate "Ordonnance" %} {{ prescription.reference }} — {{ clinic.name }}{% endblock %}
 
 {% block content %}
+{% include "includes/print_bar.html" %}
 <article class="card print-sheet">
     <header class="card__header">
         <div>

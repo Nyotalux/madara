@@ -9,12 +9,12 @@
         <h1>{% translate "Mouvement de stock" %}</h1>
         <p class="muted">
             <a href="{% url 'web:product-detail' product.pk %}">{{ product.reference }}</a>
-           — {{ product.name }} ({% translate "stock actuel" %} {{ product.stock_quantity|floatformat:"-2" }} {{ product.unit }})
+           — {{ product.name }} ({% translate "stock actuel" %} {{ product.stock_quantity|floatformat:"-2g" }} {{ product.unit }})
         </p>
     </div>
 </header>
 
-<div class="card">
+<div class="card form-narrow">
     <form method="post">
         {% csrf_token %}
         {% include "includes/field.html" with field=form.kind %}

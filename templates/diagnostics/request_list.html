@@ -27,7 +27,7 @@
     <div class="filters-grid">
         <p class="field field--full"><label for="{{ form.q.id_for_label }}">{{ form.q.label }}</label>{{ form.q }}</p>
         <p class="field"><label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>{{ form.status }}</p>
-        <p class="field"><label>{{ form.urgent }} {{ form.urgent.label }}</label></p>
+        <p class="field field--check"><label>{{ form.urgent }} {{ form.urgent.label }}</label></p>
     </div>
     <div class="form-actions">
         <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
@@ -51,7 +51,7 @@
         {% for exam_request in exam_requests %}
         <tr>
             <td><a class="mono" href="{% url 'web:'|add:spec.url|add:'-detail' exam_request.pk %}">{{ exam_request.reference }}</a></td>
-            <td>{{ exam_request.requested_at|date:"d/m/Y H:i" }}</td>
+            <td class="nowrap">{{ exam_request.requested_at|date:"d/m/Y H:i" }}</td>
             <td>{{ exam_request.patient.display_name }}</td>
             <td>{% for line in exam_request.lines.all %}{{ line.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
             <td>{{ exam_request.prescriber_name }}</td>
@@ -62,6 +62,6 @@
 </table>
 {% include "includes/pagination.html" %}
 {% else %}
-<p class="muted">{% translate "Aucune demande pour ces filtres." %}</p>
+<p class="empty empty--block">{% translate "Aucune demande pour ces filtres." %}</p>
 {% endif %}
 {% endblock %}

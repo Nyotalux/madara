@@ -4,6 +4,7 @@
 {% block title %}{% translate "Fiche patient" %} — {{ clinic.name }}{% endblock %}
 
 {% block content %}
+{% include "includes/print_bar.html" %}
 <article class="card print-sheet">
     <header class="card__header">
         <div>
@@ -14,7 +15,7 @@
             </p>
         </div>
         <div class="muted small">
-            {% translate "Édition le" %} {{ patient.created_at|date:"d/m/Y H:i" }}<br>
+            {% translate "Édition le" %} {% now "d/m/Y H:i" %}<br>
             <span class="mono">{{ patient.reference }}</span>
         </div>
     </header>

@@ -36,30 +36,34 @@
         <h2>{% translate "Stock & Logistique" %}</h2>
         <p class="card__value">{{ inventory_stats.products }} {% translate "produits" %}</p>
         <ul class="list small">
-            <li class="list__item"><span>{% translate "Stock bas / ruptures" %}</span> <strong class="badge badge--warn">{{ inventory_stats.low_stock }}</strong></li>
-            <li class="list__item"><span>{% translate "Valeur du stock" %}</span> <strong>{{ inventory_stats.stock_value|floatformat:2 }} MAD</strong></li>
+            <li class="list__item"><span>{% translate "Stock bas / ruptures" %}</span> <strong class="badge {% if inventory_stats.low_stock %}badge--warn{% else %}badge--ok{% endif %}">{{ inventory_stats.low_stock }}</strong></li>
+            <li class="list__item"><span>{% translate "Valeur du stock" %}</span> <strong>{{ inventory_stats.stock_value|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
         </ul>
     </article>
 </section>
 
-<section class="grid grid--2" style="margin-top: 1.5rem;">
+<section class="grid grid--2">
     <article class="card">
-        <h2>{% translate "Facturation & Finances" %}</h2>
+        <div class="card__header">
+            <h2>{% translate "Facturation & Finances" %}</h2>
+            <a class="btn btn--sm" href="{% url 'web:invoice-list' %}">{% translate "Gérer la facturation" %}</a>
+        </div>
         <ul class="list">
-            <li class="list__item"><span>{% translate "Total facturé" %}</span> <strong>{{ billing_stats.total_invoiced|floatformat:2 }} MAD</strong></li>
-            <li class="list__item"><span>{% translate "Total encaissé" %}</span> <strong>{{ billing_stats.total_collected|floatformat:2 }} MAD</strong></li>
-            <li class="list__item"><span>{% translate "Factures impayées échues" %}</span> <strong class="badge badge--danger">{{ billing_stats.overdue_count }}</strong></li>
+            <li class="list__item"><span>{% translate "Total facturé" %}</span> <strong>{{ billing_stats.total_invoiced|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
+            <li class="list__item"><span>{% translate "Total encaissé" %}</span> <strong>{{ billing_stats.total_collected|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
+            <li class="list__item"><span>{% translate "Factures impayées échues" %}</span> <strong class="badge {% if billing_stats.overdue_count %}badge--danger{% else %}badge--ok{% endif %}">{{ billing_stats.overdue_count }}</strong></li>
         </ul>
-        <p style="margin-top: 1rem;"><a class="btn btn--sm btn--ghost" href="{% url 'web:invoice-list' %}">{% translate "Gérer la facturation" %}</a></p>
     </article>
 
     <article class="card">
-        <h2>{% translate "Paie (Période {{ payroll_stats.period }})" %}</h2>
+        <div class="card__header">
+            <h2>{% translate "Paie" %} <span class="muted">{{ payroll_stats.period }}</span></h2>
+            <a class="btn btn--sm" href="{% url 'web:payroll-home' %}">{% translate "Gérer la paie" %}</a>
+        </div>
         <ul class="list">
             <li class="list__item"><span>{% translate "Bulletins établis" %}</span> <strong>{{ payroll_stats.payslips_count }}</strong></li>
-            <li class="list__item"><span>{% translate "Masse nette" %}</span> <strong>{{ payroll_stats.total_net|floatformat:2 }} MAD</strong></li>
+            <li class="list__item"><span>{% translate "Masse nette" %}</span> <strong>{{ payroll_stats.total_net|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
         </ul>
-        <p style="margin-top: 1rem;"><a class="btn btn--sm btn--ghost" href="{% url 'web:payroll-home' %}">{% translate "Gérer la paie" %}</a></p>
     </article>
 </section>
 {% endblock %}

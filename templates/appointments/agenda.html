@@ -21,52 +21,56 @@
     </div>
 </div>
 
-<section class="card">
-    <form method="get" class="filters-filters agenda-filters">
-        <div class="filters-grid">
-            <div class="field">
-                <label for="id_practitioner">{% translate "Praticien" %}</label>
-                {% if restricted %}
-                    <input type="text" class="form-control" value="{{ request.clinic_membership.user.full_name }}" disabled>
-                    <p class="field__help">{% translate "Vous voyez uniquement votre agenda." %}</p>
-                {% else %}
-                    {{ form.practitioner }}
-                {% endif %}
-            </div>
-            <div class="field">
-                <label for="id_status">{{ form.status.label }}</label>
-                {{ form.status }}
-            </div>
-            <div class="field">
-                <label for="id_kind">{{ form.kind.label }}</label>
-                {{ form.kind }}
-            </div>
-            <div class="field">
-                <label for="id_q">{{ form.q.label }}</label>
-                {{ form.q }}
-            </div>
+<form method="get" class="filters-filters agenda-filters">
+    <div class="filters-grid">
+        <div class="field">
+            <label for="id_practitioner">{% translate "Praticien" %}</label>
+            {% if restricted %}
+                <input type="text" class="form-control" value="{{ request.clinic_membership.user.full_name }}" disabled>
+                <p class="field__help">{% translate "Vous voyez uniquement votre agenda." %}</p>
+            {% else %}
+                {{ form.practitioner }}
+            {% endif %}
         </div>
-        <div class="form-actions">
-            <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
-            <a class="btn" href="{% url 'web:agenda' %}">{% translate "Réinitialiser" %}</a>
+        <div class="field">
+            <label for="id_status">{{ form.status.label }}</label>
+            {{ form.status }}
         </div>
-    </form>
-</section>
+        <div class="field">
+            <label for="id_kind">{{ form.kind.label }}</label>
+            {{ form.kind }}
+        </div>
+        <div class="field">
+            <label for="id_q">{{ form.q.label }}</label>
+            {{ form.q }}
+        </div>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
+        <a class="btn" href="{% url 'web:agenda' %}">{% translate "Réinitialiser" %}</a>
+    </div>
+</form>
 
-<section class="agenda-nav">
-    <a class="btn" href="?vue={{ view }}&amp;date={{ prev_day|date:'Y-m-d' }}">‹ {% translate "Précédent" %}</a>
+<nav class="agenda-nav" aria-label="{% translate 'Période affichée' %}">
+    <div class="tabs">
+        <a href="?vue=jour&amp;date={{ day|date:'Y-m-d' }}"{% if view == "jour" %} class="is-active" aria-current="page"{% endif %}>{% translate "Jour" %}</a>
+        <a href="?vue=semaine&amp;date={{ day|date:'Y-m-d' }}"{% if view == "semaine" %} class="is-active" aria-current="page"{% endif %}>{% translate "Semaine" %}</a>
+    </div>
     <div class="agenda-nav__current">
         {% if view == "semaine" %}
-            <strong>{{ day|date:"l d F Y" }}</strong>
+            {% with first=days|first last=days|last %}
+                <strong>{% translate "Semaine du" %} {{ first.date|date:"j F" }} {% translate "au" %} {{ last.date|date:"j F Y" }}</strong>
+            {% endwith %}
         {% else %}
-            <strong>{{ day|date:"l d F Y" }}</strong>
-            {% if day == today %}
-                <span class="badge badge--confirmed">{% translate "Aujourd'hui" %}</span>
-            {% endif %}
+            <strong>{{ day|date:"l j F Y"|capfirst }}</strong>
         {% endif %}
     </div>
-    <a class="btn" href="?vue={{ view }}&amp;date={{ next_day|date:'Y-m-d' }}">{% translate "Suivant" %} ›</a>
-</section>
+    <div class="agenda-nav__steps">
+        <a class="btn" href="?vue={{ view }}&amp;date={{ prev_day|date:'Y-m-d' }}" aria-label="{% translate 'Précédent' %}">‹</a>
+        <a class="btn" href="?vue={{ view }}&amp;date={{ today|date:'Y-m-d' }}">{% translate "Aujourd'hui" %}</a>
+        <a class="btn" href="?vue={{ view }}&amp;date={{ next_day|date:'Y-m-d' }}" aria-label="{% translate 'Suivant' %}">›</a>
+    </div>
+</nav>
 
 {% if view == "jour" %}
     {% include "appointments/_day.html" %}

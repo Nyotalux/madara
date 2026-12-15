@@ -14,7 +14,7 @@
             {% if not patient.is_active %}<span class="badge badge--alert">{% translate "Archivé" %}</span>{% endif %}
         </p>
     </div>
-    <div class="form-actions">
+    <div class="page__actions">
         <a class="btn btn--primary" href="{% url 'web:patient-edit' patient.pk %}">{% translate "Modifier" %}</a>
         <a class="btn" href="{% url 'web:medical-record' patient.pk %}">{% translate "Dossier médical" %}</a>
         <a class="btn btn--ghost" href="{% url 'web:patient-print' patient.pk %}" target="_blank" rel="noopener">{% translate "Fiche imprimable" %}</a>
@@ -120,7 +120,7 @@
             <dt>{% translate "Grossesse" %}</dt>
             <dd>{% if patient.is_pregnant %}{% translate "Oui" %}{% else %}{% translate "Non" %}{% endif %}</dd>
             <dt>{% translate "Langue" %}</dt>
-            <dd>{{ patient.get_preferred_language_display }}</dd>
+            <dd>{{ patient.get_preferred_language_display|default:"—" }}</dd>
             <dt>{% translate "Notes" %}</dt>
             <dd>{{ patient.notes|default:"—" }}</dd>
         </dl>
@@ -133,7 +133,7 @@
         <a class="btn btn--small" href="{% url 'web:appointment-create' %}?patient={{ patient.pk }}">{% translate "Prendre rendez-vous" %}</a>
     </div>
     {% if upcoming_appointments %}
-        <ul class="list">
+        <ul class="list list--rows">
             {% for appointment in upcoming_appointments %}
                 <li class="list__item">
                     <a href="{% url 'web:appointment-detail' appointment.pk %}">{{ appointment.start_at|date:"d/m/Y H:i" }}</a>
@@ -150,11 +150,12 @@
     {% if past_appointments %}
         <details class="details">
             <summary>{% translate "Rendez-vous passés" %} ({{ past_appointments|length }})</summary>
-            <ul class="list">
+            <ul class="list list--rows">
                 {% for appointment in past_appointments %}
                     <li class="list__item">
                         <a href="{% url 'web:appointment-detail' appointment.pk %}">{{ appointment.start_at|date:"d/m/Y H:i" }}</a>
                         <span class="muted">{{ appointment.practitioner_name }}</span>
+                        <span class="muted small">{{ appointment.get_kind_display }}</span>
                         {% include "appointments/_badge.html" with appointment=appointment %}
                     </li>
                 {% endfor %}
@@ -180,7 +181,7 @@
 
     <div class="form-actions">
         {% if can_archive and patient.is_active %}
-            <a class="btn btn--ghost" href="{% url 'web:patient-archive' patient.pk %}">{% translate "Archiver le dossier" %}</a>
+            <a class="btn btn--danger btn--sm" href="{% url 'web:patient-archive' patient.pk %}">{% translate "Archiver le dossier" %}</a>
         {% elif can_archive %}
             <form method="post" action="{% url 'web:patient-restore' patient.pk %}">
                 {% csrf_token %}

@@ -37,12 +37,12 @@
 
     <h2>{% translate "Prestations" %}</h2>
     {% if formset.non_form_errors %}<span class="error">{{ formset.non_form_errors.0 }}</span>{% endif %}
-    <table class="table" id="lignes-facture">
+    <table class="table table--inputs" id="lignes-facture">
         <thead>
             <tr>
                 <th>{% translate "Prestation" %}</th>
-                <th>{% translate "Qté" %}</th>
-                <th>{% translate "Prix unitaire" %}</th>
+                <th class="col-sm">{% translate "Qté" %}</th>
+                <th class="col-md">{% translate "Prix unitaire" %}</th>
             </tr>
         </thead>
         <tbody>
@@ -84,7 +84,7 @@
         {% if editing %}
             <button type="submit" class="btn btn--primary">{% translate "Enregistrer" %}</button>
         {% else %}
-            <button type="submit" class="btn btn--ghost" name="emit" value="0">{% translate "Enregistrer en brouillon" %}</button>
+            <button type="submit" class="btn" name="emit" value="0">{% translate "Enregistrer en brouillon" %}</button>
             <button type="submit" class="btn btn--primary" name="emit" value="1">{% translate "Émettre" %}</button>
         {% endif %}
     </div>

@@ -96,9 +96,7 @@
                                 </td>
                                 <td>{{ document.document_date|date:"d/m/Y"|default:"—" }}</td>
                                 <td>
-                                    <a class="mono small" href="{% url 'web:medical-document' document.pk %}" target="_blank" rel="noopener">
-                                        {{ document.filename|default:"—" }}
-                                    </a>
+                                    <a class="btn btn--sm" href="{% url 'web:medical-document' document.pk %}" target="_blank" rel="noopener">{% translate "Ouvrir" %} <span class="muted">{{ document.extension|upper }}</span></a>
                                 </td>
                                 <td class="table__actions">
                                     {% if can_write %}
@@ -181,8 +179,8 @@
             <div class="card__header">
                 <h2>{% translate "Examens complémentaires" %}</h2>
                 <span>
-                    <a class="btn btn--ghost btn--sm" href="{% url 'web:lab-request-create' %}?patient={{ patient.pk }}">{% translate "Analyses" %}</a>
-                    <a class="btn btn--ghost btn--sm" href="{% url 'web:imaging-request-create' %}?patient={{ patient.pk }}">{% translate "Imagerie" %}</a>
+                    <a class="btn btn--sm" href="{% url 'web:lab-request-create' %}?patient={{ patient.pk }}">{% translate "Analyses" %}</a>
+                    <a class="btn btn--sm" href="{% url 'web:imaging-request-create' %}?patient={{ patient.pk }}">{% translate "Imagerie" %}</a>
                 </span>
             </div>
             {% if lab_requests or imaging_requests %}

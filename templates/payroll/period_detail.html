@@ -28,15 +28,15 @@
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "À payer" %}</p>
-        <p class="card__value">{{ summary.pending_total|floatformat:2 }}</p>
+        <p class="card__value">{{ summary.pending_total|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Payés" %}</p>
-        <p class="card__value">{{ summary.paid_total|floatformat:2 }}</p>
+        <p class="card__value">{{ summary.paid_total|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Masse salariale" %}</p>
-        <p class="card__value">{{ summary.mass_payroll|floatformat:2 }}</p>
+        <p class="card__value">{{ summary.mass_payroll|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
     </div>
 </section>
 
@@ -47,10 +47,10 @@
         <tr>
             <th>{% translate "Référence" %}</th>
             <th>{% translate "Membre du personnel" %}</th>
-            <th>{% translate "Base" %}</th>
-            <th>{% translate "Primes" %}</th>
-            <th>{% translate "Retenues" %}</th>
-            <th>{% translate "Net" %}</th>
+            <th class="num">{% translate "Base" %}</th>
+            <th class="num">{% translate "Primes" %}</th>
+            <th class="num">{% translate "Retenues" %}</th>
+            <th class="num">{% translate "Net" %}</th>
             <th>{% translate "État" %}</th>
         </tr>
     </thead>
@@ -59,17 +59,17 @@
         <tr>
             <td><a href="{% url 'web:payslip-detail' payslip.pk %}">{{ payslip.reference }}</a></td>
             <td>{{ payslip.membership.user.full_name }}</td>
-            <td>{{ payslip.base_amount|floatformat:2 }}</td>
-            <td>{{ payslip.bonus_amount|floatformat:2 }}</td>
-            <td>{{ payslip.deduction_amount|floatformat:2 }}</td>
-            <td>{{ payslip.net_amount|floatformat:2 }}</td>
+            <td class="num">{{ payslip.base_amount|floatformat:"2g" }}</td>
+            <td class="num">{{ payslip.bonus_amount|floatformat:"2g" }}</td>
+            <td class="num">{{ payslip.deduction_amount|floatformat:"2g" }}</td>
+            <td class="num">{{ payslip.net_amount|floatformat:"2g" }}</td>
             <td><span class="badge {{ payslip.status_css }}">{{ payslip.get_status_display }}</span></td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
 {% else %}
-<p class="muted">{% translate "Aucun bulletin établi pour cette période." %}</p>
+<p class="empty empty--block">{% translate "Aucun bulletin établi pour cette période." %}</p>
 {% endif %}
 
 <h2>{% translate "Primes et retenues de la période" %}</h2>
@@ -80,7 +80,7 @@
             <th>{% translate "Membre du personnel" %}</th>
             <th>{% translate "Type" %}</th>
             <th>{% translate "Libellé" %}</th>
-            <th>{% translate "Montant" %}</th>
+            <th class="num">{% translate "Montant" %}</th>
             {% if can_write %}<th></th>{% endif %}
         </tr>
     </thead>
@@ -90,7 +90,7 @@
             <td>{{ bonus.membership.user.full_name }}</td>
             <td>{{ bonus.get_kind_display }}</td>
             <td>{{ bonus.label }}</td>
-            <td>{{ bonus.signed_amount|floatformat:2 }}</td>
+            <td class="num">{{ bonus.signed_amount|floatformat:"2g" }}</td>
             {% if can_write %}
             <td>
                 <form method="post" action="{% url 'web:bonus-remove' bonus.pk %}">
@@ -104,6 +104,6 @@
     </tbody>
 </table>
 {% else %}
-<p class="muted">{% translate "Aucune prime ni retenue pour cette période." %}</p>
+<p class="empty empty--block">{% translate "Aucune prime ni retenue pour cette période." %}</p>
 {% endif %}
 {% endblock %}

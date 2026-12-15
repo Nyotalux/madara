@@ -17,7 +17,7 @@
         {% if exam_request.completed_at %}<dt>{% translate "Validée le" %}</dt><dd>{{ exam_request.completed_at|date:"d/m/Y H:i" }}{% if exam_request.validated_by %} — {{ exam_request.validated_by.full_name }}{% endif %}</dd>{% endif %}
         {% if exam_request.cancellation_reason %}<dt>{% translate "Motif d'annulation" %}</dt><dd>{{ exam_request.cancellation_reason }}</dd>{% endif %}
         <dt>{% translate "Montant" %}</dt>
-        <dd>{{ exam_request.total_price|floatformat:2 }}{% if exam_request.is_invoiced %} — <a href="{% url 'web:invoice-detail' exam_request.invoice.pk %}">{{ exam_request.invoice.reference }}</a>{% endif %}</dd>
+        <dd>{{ exam_request.total_price|floatformat:"2g" }}{% if exam_request.is_invoiced %} — <a href="{% url 'web:invoice-detail' exam_request.invoice.pk %}">{{ exam_request.invoice.reference }}</a>{% endif %}</dd>
         {% if exam_request.notes %}<dt>{% translate "Notes" %}</dt><dd>{{ exam_request.notes|linebreaksbr }}</dd>{% endif %}
     </dl>
 </section>
@@ -27,7 +27,7 @@
     <form method="post" action="{% url 'web:'|add:spec.url|add:'-status' exam_request.pk 'CANCELLED' %}">
         {% csrf_token %}
         {% include "includes/field.html" with field=cancel_form.reason %}
-        <button type="submit" class="btn btn--ghost btn--sm">{% translate "Annuler la demande" %}</button>
+        <button type="submit" class="btn btn--danger btn--sm">{% translate "Annuler la demande" %}</button>
     </form>
 </section>
 {% endif %}

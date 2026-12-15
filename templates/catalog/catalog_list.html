@@ -54,7 +54,7 @@
             <th>{% if kind == "actes" %}{% translate "Catégorie" %}{% elif kind == "analyses" %}{% translate "Prélèvement" %}{% else %}{% translate "Modalité" %}{% endif %}</th>
             {% if kind == "analyses" %}<th>{% translate "Paramètres" %}</th><th>{% translate "Délai" %}</th>{% endif %}
             {% if kind == "actes" %}<th>{% translate "Durée" %}</th>{% endif %}
-            <th>{% translate "Tarif" %}</th>
+            <th class="num">{% translate "Tarif" %}</th>
             {% if can_write %}<th></th>{% endif %}
         </tr>
     </thead>
@@ -66,7 +66,7 @@
             <td>{% if kind == "actes" %}{{ item.get_category_display }}{% elif kind == "analyses" %}{{ item.get_sample_type_display }}{% else %}{{ item.get_modality_display }}{% endif %}</td>
             {% if kind == "analyses" %}<td>{{ item.param_count }}</td><td>{{ item.turnaround|default:"—" }}</td>{% endif %}
             {% if kind == "actes" %}<td>{% if item.duration_minutes %}{{ item.duration_minutes }} min{% else %}—{% endif %}</td>{% endif %}
-            <td>{{ item.price|floatformat:2 }}</td>
+            <td class="num">{{ item.price|floatformat:"2g" }}</td>
             {% if can_write %}
             <td class="table__actions">
                 <form method="post" action="{% url 'web:catalog-toggle' kind item.pk %}" class="d-inline">
@@ -81,6 +81,6 @@
 </table>
 {% include "includes/pagination.html" %}
 {% else %}
-<p class="muted">{% translate "Aucune prestation dans cet onglet." %}{% if can_write %} {% translate "Ajoutez la première avec le bouton ci-dessus." %}{% endif %}</p>
+<p class="empty empty--block">{% translate "Aucune prestation dans cet onglet." %}{% if can_write %} {% translate "Ajoutez la première avec le bouton ci-dessus." %}{% endif %}</p>
 {% endif %}
 {% endblock %}

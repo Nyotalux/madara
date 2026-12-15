@@ -16,42 +16,40 @@
     </div>
 </div>
 
-<section class="card">
-    <form method="get" class="filters-filters">
-        <div class="filters-grid">
-            <div class="field">
-                <label for="id_du">{% translate "Du" %}</label>
-                <input type="date" name="du" id="id_du" class="form-control" value="{{ start|date:'Y-m-d' }}">
-            </div>
-            <div class="field">
-                <label for="id_au">{% translate "Au" %}</label>
-                <input type="date" name="au" id="id_au" class="form-control" value="{{ end|date:'Y-m-d' }}">
-            </div>
-            {% if not restricted %}
-                <div class="field">
-                    <label for="id_practitioner">{{ form.practitioner.label }}</label>
-                    {{ form.practitioner }}
-                </div>
-            {% endif %}
-            <div class="field">
-                <label for="id_status">{{ form.status.label }}</label>
-                {{ form.status }}
-            </div>
-            <div class="field">
-                <label for="id_kind">{{ form.kind.label }}</label>
-                {{ form.kind }}
-            </div>
-            <div class="field">
-                <label for="id_q">{{ form.q.label }}</label>
-                {{ form.q }}
-            </div>
+<form method="get" class="filters-filters">
+    <div class="filters-grid">
+        <div class="field">
+            <label for="id_du">{% translate "Du" %}</label>
+            <input type="date" name="du" id="id_du" class="form-control" value="{{ start|date:'Y-m-d' }}">
         </div>
-        <div class="form-actions">
-            <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
-            <a class="btn" href="{% url 'web:appointment-list' %}">{% translate "Réinitialiser" %}</a>
+        <div class="field">
+            <label for="id_au">{% translate "Au" %}</label>
+            <input type="date" name="au" id="id_au" class="form-control" value="{{ end|date:'Y-m-d' }}">
         </div>
-    </form>
-</section>
+        {% if not restricted %}
+            <div class="field">
+                <label for="id_practitioner">{{ form.practitioner.label }}</label>
+                {{ form.practitioner }}
+            </div>
+        {% endif %}
+        <div class="field">
+            <label for="id_status">{{ form.status.label }}</label>
+            {{ form.status }}
+        </div>
+        <div class="field">
+            <label for="id_kind">{{ form.kind.label }}</label>
+            {{ form.kind }}
+        </div>
+        <div class="field field--full">
+            <label for="id_q">{{ form.q.label }}</label>
+            {{ form.q }}
+        </div>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button>
+        <a class="btn" href="{% url 'web:appointment-list' %}">{% translate "Réinitialiser" %}</a>
+    </div>
+</form>
 
 <section class="card">
     {% if appointments %}

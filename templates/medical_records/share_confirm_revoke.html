@@ -16,7 +16,7 @@
     </div>
 </div>
 
-<div class="alert alert--error">
+<div class="alert alert--warn">
     {% translate "Le lien sera immédiatement inutilisable. Cette action est définitive." %}
 </div>
 
@@ -33,7 +33,7 @@
 
 <form method="post" class="form-actions">
     {% csrf_token %}
-    <button type="submit" class="btn btn--primary">{% translate "Révoquer le partage" %}</button>
+    <button type="submit" class="btn btn--danger">{% translate "Révoquer le partage" %}</button>
     <a class="btn" href="{% url 'web:medical-record' patient_id %}">{% translate "Annuler" %}</a>
 </form>
 {% endblock %}
