@@ -19,7 +19,7 @@ from apps.common.decorators import require_clinic, require_roles
 from apps.subscriptions.services import is_blocked_for
 
 from .forms import LoginForm, MembershipForm, UserProfileForm
-from .models import Clinic, Membership, OpeningHour
+from .models import Membership, OpeningHour
 from .schedule import can_edit_schedule, upcoming_absences
 from .services import PRACTITIONER_ROLES
 

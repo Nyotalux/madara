@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from django.core.exceptions import ValidationError
 from django.db.utils import IntegrityError
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Clinic, Membership
