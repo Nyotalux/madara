@@ -16,9 +16,12 @@ from apps.common.pagination import paginate
 
 from .forms import PatientArchiveForm, PatientFilterForm, PatientForm
 from .models import Patient
+from .services import search_patients
 
 CLINICAL_ROLES = ("RECEPTION", "DOCTOR", "NURSE", "ADMIN")
 ARCHIVE_ROLES = ("ADMIN",)
+#: Noms affichés au plus dans le choix d'un patient.
+PICKER_SIZE = 20
 
 
 # ---------------------------------------------------------------------------
@@ -247,20 +250,28 @@ def patient_autocomplete(request):
     if len(needle) < 2:
         return render(request, "patients/_autocomplete.html", {"patients": []})
 
-    patients = (
-        Patient.objects.filter(clinic=clinic)
-        .filter(
-            Q(first_name__icontains=needle)
-            | Q(last_name__icontains=needle)
-            | Q(phone__icontains=needle)
-            | Q(reference__icontains=needle)
-        )
-        .order_by("last_name", "first_name")[:10]
-    )
     return render(
         request,
         "patients/_autocomplete.html",
-        {"patients": patients, "needle": needle},
+        {"patients": search_patients(clinic, needle)[:10], "needle": needle},
+    )
+
+
+@login_required
+@require_clinic
+@require_roles(*CLINICAL_ROLES)
+def patient_picker(request):
+    """Noms proposés au choix d'un patient ; toute la clinique avant la saisie."""
+    needle = (request.GET.get("q") or "").strip()
+    found = list(search_patients(request.clinic, needle)[: PICKER_SIZE + 1])
+    return render(
+        request,
+        "patients/_picker_results.html",
+        {
+            "patients": found[:PICKER_SIZE],
+            "has_more": len(found) > PICKER_SIZE,
+            "needle": needle,
+        },
     )
 
 

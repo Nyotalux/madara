@@ -19,7 +19,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import Membership
 from apps.appointments.models import Appointment
-from apps.common.models import BaseModel, CommentMixin
+from apps.common.models import BaseModel, ClinicScopedModel, CommentMixin
 from apps.common.numbers import next_sequence
 from apps.patients.models import Patient
 
@@ -546,3 +546,19 @@ class ConsultationAct(models.Model):
     @property
     def is_invoiced(self) -> bool:
         return bool(self.invoice_id) and self.invoice.status != "CANCELLED"
+
+
+class DayNote(ClinicScopedModel):
+    """Note d'équipe sur une journée du calendrier des consultations."""
+
+    date = models.DateField(_("date"))
+    text = models.TextField(_("note"), max_length=2000)
+
+    class Meta:
+        verbose_name = _("note du jour")
+        verbose_name_plural = _("notes du jour")
+        ordering = ["date", "created_at"]
+        indexes = [models.Index(fields=["clinic", "date"])]
+
+    def __str__(self):
+        return f"{self.date:%d/%m/%Y} — {self.text[:40]}"

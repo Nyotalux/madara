@@ -11,7 +11,7 @@
             {% if clinic.legal_name %}{{ clinic.legal_name }}{% else %}{{ clinic.city }}{% endif %}
         </p>
     </div>
-    <span class="badge">{{ clinic.get_currency_display|default:clinic.currency }}</span>
+    <span class="badge">{{ clinic.currency_label }}</span>
 </header>
 
 <section class="grid grid--2">

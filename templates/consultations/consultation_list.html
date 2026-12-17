@@ -11,6 +11,7 @@
         <p class="muted">{{ current_clinic.name }} — {% blocktranslate count counter=result_count %}1 consultation{% plural %}{{ counter }} consultations{% endblocktranslate %}</p>
     </div>
     <div class="page-header__actions">
+        <a class="btn" href="{% url 'web:consultation-calendar' %}">{% translate "Calendrier" %}</a>
         <a class="btn" href="{% url 'web:agenda' %}">{% translate "Agenda" %}</a>
         {% if can_write %}
             <a class="btn btn--primary" href="{% url 'web:consultation-create' %}">{% translate "Nouvelle consultation" %}</a>

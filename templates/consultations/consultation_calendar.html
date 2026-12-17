@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% load i18n tz %}
+
+{% block title %}{% translate "Calendrier des consultations" %} — {{ app_name }}{% endblock %}
+{% block page_title %}{% translate "Consultations" %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{% translate "Calendrier des consultations" %}</h1>
+        <p class="muted">{{ day|date:"F Y"|capfirst }} — {% blocktranslate count counter=month_total %}{{ counter }} consultation{% plural %}{{ counter }} consultations{% endblocktranslate %}</p>
+    </div>
+    <div class="page-header__actions">
+        <a class="btn" href="{% url 'web:consultation-list' %}">{% translate "Liste" %}</a>
+        {% if can_write %}<a class="btn btn--primary" href="{% url 'web:consultation-create' %}">{% translate "Nouvelle consultation" %}</a>{% endif %}
+    </div>
+</div>
+
+<div class="calendar-layout">
+    <section class="card">
+        <nav class="calendar__nav" aria-label="{% translate 'Changer de mois' %}">
+            <div>
+                {% if prev_year %}<a class="btn btn--sm" href="?date={{ prev_year|date:'Y-m-d' }}" aria-label="{% translate 'Année précédente' %}">«</a>{% endif %}
+                {% if prev_month %}<a class="btn btn--sm" href="?date={{ prev_month|date:'Y-m-d' }}" aria-label="{% translate 'Mois précédent' %}">‹</a>{% endif %}
+            </div>
+            <h2>{{ day|date:"F Y"|capfirst }}</h2>
+            <div>
+                {% if next_month %}<a class="btn btn--sm" href="?date={{ next_month|date:'Y-m-d' }}" aria-label="{% translate 'Mois suivant' %}">›</a>{% endif %}
+                {% if next_year %}<a class="btn btn--sm" href="?date={{ next_year|date:'Y-m-d' }}" aria-label="{% translate 'Année suivante' %}">»</a>{% endif %}
+            </div>
+        </nav>
+        <table class="calendar">
+            <thead><tr>{% for cell in weeks.0 %}<th scope="col"><abbr title="{{ cell.date|date:'l' }}">{{ cell.date|date:"D" }}</abbr></th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for week in weeks %}
+                    <tr>
+                        {% for cell in week %}
+                            <td>
+                                <a href="?date={{ cell.date|date:'Y-m-d' }}#jour"
+                                   class="calendar__day{% if not cell.in_month %} is-outside{% endif %}{% if cell.date == today %} is-today{% endif %}{% if cell.date == day %} is-selected{% endif %}"
+                                   {% if cell.date == day %}aria-current="date"{% endif %}
+                                   aria-label="{{ cell.date|date:'l j F Y' }}{% if cell.count %}, {% blocktranslate count counter=cell.count %}{{ counter }} consultation{% plural %}{{ counter }} consultations{% endblocktranslate %}{% endif %}{% if cell.notes %}, {% blocktranslate count counter=cell.notes %}{{ counter }} note{% plural %}{{ counter }} notes{% endblocktranslate %}{% endif %}">
+                                    <span class="calendar__number">{{ cell.date.day }}</span>
+                                    {% if cell.notes %}<span class="calendar__note"></span>{% endif %}
+                                    {% if cell.count %}<span class="calendar__count">{{ cell.count }}</span>{% endif %}
+                                </a>
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <form method="get" class="calendar__goto">
+            <label for="calendar-date">{% translate "Aller au" %}</label>
+            <input type="date" id="calendar-date" name="date" class="form-control" value="{{ day|date:'Y-m-d' }}" min="1900-01-01" max="2199-12-31" required>
+            <button type="submit" class="btn">{% translate "Afficher" %}</button>
+            <a class="btn btn--ghost" href="{% url 'web:consultation-calendar' %}">{% translate "Aujourd'hui" %}</a>
+        </form>
+        <p class="muted small calendar__legend"><span class="calendar__count">3</span> {% translate "consultations" %} <span class="calendar__note"></span> {% translate "note du jour" %}</p>
+    </section>
+
+    <div id="jour" class="calendar-side">
+        <section class="card">
+            <h2>{{ day|date:"l j F Y"|capfirst }}</h2>
+            {% for consultation in consultations %}
+                <a class="agenda-row calendar-row" href="{% url 'web:consultation-detail' consultation.pk %}">
+                    <span class="agenda-row__time">{{ consultation.started_at|timezone:clinic_tz|date:"H:i" }}</span>
+                    <span><strong>{{ consultation.patient.display_name }}</strong>
+                        <span class="muted small">{{ consultation.practitioner_name }}{% if consultation.chief_complaint %} · {{ consultation.chief_complaint|truncatechars:40 }}{% endif %}</span></span>
+                    {% include "consultations/_badge.html" %}
+                </a>
+            {% empty %}
+                <p class="muted">{% translate "Aucune consultation ce jour-là." %}</p>
+            {% endfor %}
+        </section>
+
+        <section class="card">
+            <h2>{% translate "Notes de la journée" %}</h2>
+            {% for note in notes %}
+                <div class="day-note">
+                    <p>{{ note.text|linebreaksbr }}</p>
+                    <div class="day-note__meta">
+                        <span class="muted small">{{ note.created_by.full_name|default:"—" }} · {{ note.created_at|timezone:clinic_tz|date:"d/m/Y H:i" }}</span>
+                        {% if note.can_delete %}
+                            <form method="post" action="{% url 'web:consultation-day-note-delete' note.pk %}">{% csrf_token %}<button type="submit" class="btn btn--ghost btn--sm">{% translate "Retirer" %}</button></form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+            <form method="post" action="{% url 'web:consultation-day-note' %}">
+                {% csrf_token %}{{ note_form.date }}
+                {% include "includes/field.html" with field=note_form.text %}
+                <button type="submit" class="btn">{% translate "Ajouter la note" %}</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>{% translate "Taux de référence du dollar" %}</h2>
+            {% if rate %}
+                <p class="calendar__rate"><strong>{{ rate.label }}</strong>
+                    {% if not own_rate %}<span class="muted small">{% translate "fixé le" %} {{ rate.date|date:"d/m/Y" }}</span>{% endif %}</p>
+            {% else %}
+                <p class="muted">{% translate "Aucun taux fixé à cette date." %}</p>
+            {% endif %}
+            {% if can_set_rate %}
+                <form method="post" action="{% url 'web:consultation-day-rate' %}">
+                    {% csrf_token %}{{ rate_form.date }}
+                    {% include "includes/field.html" with field=rate_form.usd_rate %}
+                    <button type="submit" class="btn">{% translate "Enregistrer le taux" %}</button>
+                </form>
+            {% endif %}
+            <p class="muted small">{% translate "Proposé sur les nouvelles factures ; celles déjà établies gardent leur taux." %}</p>
+        </section>
+    </div>
+</div>
+{% endblock %}

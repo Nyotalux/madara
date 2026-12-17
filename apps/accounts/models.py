@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.common.currencies import symbol
 from apps.common.models import (
     ClinicScopedManager,
     TimeStampedModel,
@@ -63,7 +64,7 @@ class Clinic(TimeStampedModel):
     license_number = models.CharField(_("numéro d'agrément"), max_length=60, blank=True)
     logo = models.ImageField(_("logo"), upload_to="clinics/", blank=True, null=True)
 
-    currency = models.CharField(_("devise"), max_length=8, default="MAD")
+    currency = models.CharField(_("devise"), max_length=8, default="USD")
     timezone = models.CharField(
         _("fuseau horaire"), max_length=64, default="Africa/Casablanca"
     )
@@ -94,6 +95,10 @@ class Clinic(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def currency_label(self) -> str:
+        return symbol(self.currency)
 
     def save(self, *args, **kwargs):
         if not self.slug:

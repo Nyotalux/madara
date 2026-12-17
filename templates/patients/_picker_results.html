@@ -1,0 +1,16 @@
+{% load i18n %}
+{% for patient in patients %}
+    <button type="button" class="picker__option" data-patient="{{ patient.pk }}" data-name="{{ patient.display_name }}">
+        <strong>{{ patient.display_name }}</strong>
+        <span class="muted small"><span class="mono">{{ patient.reference }}</span>
+            · {{ patient.age_label }}{% if patient.phone %} · {{ patient.display_phone }}{% endif %}</span>
+    </button>
+{% empty %}
+    <p class="picker__note">{% if needle %}{% blocktranslate %}Aucun patient trouvé pour « {{ needle }} ».{% endblocktranslate %}{% else %}{% translate "Aucun patient enregistré." %}{% endif %}</p>
+{% endfor %}
+{% if has_more %}<p class="picker__note">{% translate "Écrivez un nom pour affiner la liste." %}</p>{% endif %}
+{% if needle or not patients %}
+    <button type="button" class="picker__option picker__option--new" data-new-patient="{{ needle }}">
+        {% if needle %}{% blocktranslate %}+ Nouveau patient « {{ needle }} »{% endblocktranslate %}{% else %}{% translate "+ Nouveau patient" %}{% endif %}
+    </button>
+{% endif %}

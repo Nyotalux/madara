@@ -6,7 +6,6 @@ import logging
 from decimal import Decimal
 
 from celery import shared_task
-from django.db.models import Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -24,7 +23,7 @@ def send_daily_report():
     """
     from apps.accounts.models import Clinic
     from apps.billing.models import Payment
-    from apps.billing.services import overdue_invoices
+    from apps.billing.services import collected_total, overdue_invoices
     from apps.inventory.services import low_stock_products
     from apps.notifications.models import Notification
 
@@ -34,9 +33,11 @@ def send_daily_report():
 
     summary = {"clinics": 0, "notices": 0}
     for clinic in Clinic.objects.all():
-        collected_today = Payment.objects.filter(
-            clinic_id=clinic.pk, paid_at__gte=day_start, paid_at__lt=day_end
-        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        collected_today = collected_total(
+            Payment.objects.filter(
+                clinic_id=clinic.pk, paid_at__gte=day_start, paid_at__lt=day_end
+            )
+        )
         overdue = list(overdue_invoices(clinic))
         low_stock = list(low_stock_products(clinic))
 
@@ -48,7 +49,7 @@ def send_daily_report():
                 _("[%(clinique)s] Rapport du %(date)s")
                 % {"clinique": clinic.name, "date": today.strftime("%d/%m/%Y")}
             ),
-            body=_report_text(collected_today, overdue, low_stock),
+            body=_report_text(collected_today, overdue, low_stock, clinic.currency_label),
         )
         notice.full_clean()
         notice.save()
@@ -59,11 +60,11 @@ def send_daily_report():
     return summary
 
 
-def _report_text(collected_today: Decimal, overdue, low_stock) -> str:
+def _report_text(collected_today: Decimal, overdue, low_stock, currency: str = "") -> str:
     lines = [
         str(
             _("Recette encaissée du jour : %(montant)s")
-            % {"montant": f"{collected_today:.2f}"}
+            % {"montant": f"{collected_today:.2f} {currency}".strip()}
         ),
     ]
     if overdue:
@@ -72,7 +73,10 @@ def _report_text(collected_today: Decimal, overdue, low_stock) -> str:
                 _("%(count)s facture(s) impayée(s) échue(s), pour %(total)s en attente")
                 % {
                     "count": len(overdue),
-                    "total": f"{sum(invoice.amount_due for invoice in overdue):.2f}",
+                    "total": (
+                        f"{sum(invoice.amount_due_base for invoice in overdue):.2f} "
+                        f"{currency}"
+                    ).strip(),
                 }
             )
         )

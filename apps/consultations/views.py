@@ -10,6 +10,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -21,6 +22,7 @@ from apps.appointments.services import clinic_timezone, day_bounds
 from apps.common.decorators import require_clinic, require_roles
 from apps.common.pagination import paginate
 from apps.inventory.models import Product
+from apps.patients.forms import QuickPatientForm
 from apps.patients.models import Patient
 
 from . import services
@@ -163,6 +165,14 @@ def consultation_detail(request, pk):
 # ---------------------------------------------------------------------------
 
 
+def _selected_patient(form, clinic) -> Patient | None:
+    """Patient déjà choisi dans le formulaire, pour réafficher son nom."""
+    value = str(form["patient"].value() or "")
+    if not value.isdigit():
+        return None
+    return Patient.objects.filter(clinic=clinic, pk=value).first()
+
+
 @login_required
 @require_clinic
 @require_roles(*WRITE_ROLES)
@@ -205,25 +215,41 @@ def consultation_start(request, pk=None):
     ):
         raise PermissionDenied(_("Ce rendez-vous concerne un autre praticien."))
 
+    creating_patient = appointment is None and request.POST.get("create_patient") == "1"
     form = ConsultationStartForm(
         request.POST or None,
         clinic=clinic,
         appointment=appointment,
         lock_practitioner=lock_practitioner,
+        creating_patient=creating_patient,
         initial=initial,
     )
-    if request.method == "POST" and form.is_valid():
+    new_patient_form = QuickPatientForm(
+        request.POST if creating_patient else None, prefix="new"
+    )
+    if (
+        request.method == "POST"
+        and form.is_valid()
+        and (not creating_patient or new_patient_form.is_valid())
+    ):
         practitioner = form.cleaned_data["practitioner"]
         try:
-            consultation = services.start_consultation(
-                clinic=clinic,
-                patient=form.cleaned_data["patient"],
-                practitioner=practitioner,
-                appointment=appointment,
-                kind=form.cleaned_data["kind"],
-                chief_complaint=form.cleaned_data.get("chief_complaint", ""),
-                user=request.user,
-            )
+            # Tout ou rien : pas de dossier créé si la consultation est refusée.
+            with transaction.atomic():
+                patient = form.cleaned_data["patient"]
+                if creating_patient:
+                    patient = new_patient_form.save(commit=False)
+                    patient.clinic = clinic
+                    patient.save()
+                consultation = services.start_consultation(
+                    clinic=clinic,
+                    patient=patient,
+                    practitioner=practitioner,
+                    appointment=appointment,
+                    kind=form.cleaned_data["kind"],
+                    chief_complaint=form.cleaned_data.get("chief_complaint", ""),
+                    user=request.user,
+                )
         except ValidationError as exc:
             form.add_error(None, exc.messages[0] if exc.messages else str(exc))
         else:
@@ -240,6 +266,10 @@ def consultation_start(request, pk=None):
         {
             "form": form,
             "appointment": appointment,
+            "new_patient_form": new_patient_form,
+            "creating_patient": creating_patient,
+            "selected_patient": _selected_patient(form, clinic),
+            "patient_needle": request.POST.get("q", ""),
             "cancel_url": _start_cancel_url(appointment),
         },
     )

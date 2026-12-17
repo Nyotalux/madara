@@ -15,7 +15,9 @@ from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from .models import Invoice, InvoiceLine, Payment
+from apps.common import currencies
+
+from .models import DailyRate, Invoice, InvoiceLine, Payment
 
 #: Rôles habilités à consulter la facturation (les praticiens y sont exclus).
 BILLING_READ_ROLES = ("ADMIN", "RECEPTION", "ACCOUNTANT")
@@ -26,6 +28,123 @@ BILLING_CANCEL_ROLES = ("ADMIN", "ACCOUNTANT")
 
 #: Délai d'échéance par défaut d'une facture émise, en jours.
 DEFAULT_DUE_DAYS = 30
+
+
+def resolve_currency(clinic, currency="", exchange_rate=None, *, base="") -> tuple:
+    """Devise et taux validés ; par défaut, la devise de la clinique."""
+    base = base or clinic.currency
+    currency = currency or base
+    if currency == base:
+        return currency, Decimal("1")
+    if currency not in currencies.BILLING_CURRENCIES:
+        raise ValidationError({"currency": _("Devise non prise en charge.")})
+    rate = Decimal(str(exchange_rate or 0))
+    if rate <= 0:
+        raise ValidationError(
+            {
+                "exchange_rate": _("Indiquez le taux de change (%(quote)s).")
+                % {"quote": currencies.quote(currency, base)}
+            }
+        )
+    return currency, rate
+
+
+def reference_rate(clinic, day=None) -> DailyRate | None:
+    """Taux du dollar en vigueur ce jour-là : le dernier fixé jusqu'à cette date."""
+    day = day or timezone.localdate()
+    return DailyRate.objects.filter(clinic=clinic, date__lte=day).first()
+
+
+def set_reference_rate(clinic, day, usd_rate) -> None:
+    """Fixe le taux d'une journée ; vide, elle reprend le taux précédent."""
+    if usd_rate is None:
+        DailyRate.objects.filter(clinic=clinic, date=day).delete()
+        return
+    DailyRate.objects.update_or_create(
+        clinic=clinic, date=day, defaults={"usd_rate": usd_rate}
+    )
+
+
+def suggested_rates(clinic) -> dict:
+    """Taux proposé par devise : celui de référence, sinon le dernier utilisé."""
+    rates = dict(
+        Invoice.objects.filter(clinic=clinic, base_currency=clinic.currency)
+        .exclude(currency=clinic.currency)
+        .order_by("currency", "-created_at", "-pk")
+        .distinct("currency")
+        .values_list("currency", "exchange_rate")
+    )
+    # Le taux de référence relie le dollar au franc, dans un sens ou dans l'autre.
+    other = {"USD": "CDF", "CDF": "USD"}.get(clinic.currency)
+    reference = reference_rate(clinic) if other else None
+    if reference is not None:
+        rates[other] = reference.usd_rate
+    return rates
+
+
+def convert_lines(clinic, lines, currency="", exchange_rate=None) -> list[dict]:
+    """Lignes au tarif de la clinique, converties dans la devise de la facture."""
+    currency, rate = resolve_currency(clinic, currency, exchange_rate)
+    return [
+        {
+            **line,
+            "base_unit_price": line["unit_price"],
+            "unit_price": currencies.from_base(
+                line["unit_price"], currency, clinic.currency, rate
+            ),
+        }
+        for line in lines
+    ]
+
+
+@transaction.atomic
+def change_currency(invoice: Invoice, *, currency="", exchange_rate=None) -> Invoice:
+    """Change la devise ou le taux d'un brouillon et recalcule ses lignes.
+
+    Les tarifs de la clinique repartent du tarif d'origine ; un prix saisi à la
+    main n'est converti que si la devise change.
+    """
+    _lock_status(invoice)
+    if invoice.status != Invoice.Status.DRAFT:
+        raise ValidationError(_("Seul un brouillon est modifiable."))
+    base = invoice.base_currency
+    currency, rate = resolve_currency(invoice.clinic, currency, exchange_rate, base=base)
+    if (currency, rate) == (invoice.currency, invoice.exchange_rate):
+        return invoice
+    for line in invoice.lines.all():
+        if line.base_unit_price is not None:
+            origin = line.base_unit_price
+        elif currency != invoice.currency:
+            origin = invoice.to_base(line.unit_price)
+        else:
+            continue
+        line.unit_price = currencies.from_base(origin, currency, base, rate)
+        line.save(update_fields=["unit_price"])
+    invoice.currency = currency
+    invoice.exchange_rate = rate
+    invoice.save(update_fields=["currency", "exchange_rate", "updated_at"])
+    return invoice
+
+
+def collected_total(payments) -> Decimal:
+    """Somme de règlements, ramenée dans la devise de la clinique."""
+    rows = (
+        payments.order_by()
+        .values("invoice__currency", "invoice__base_currency", "invoice__exchange_rate")
+        .annotate(subtotal=models.Sum("amount"))
+    )
+    return sum(
+        (
+            currencies.to_base(
+                row["subtotal"],
+                row["invoice__currency"],
+                row["invoice__base_currency"],
+                row["invoice__exchange_rate"],
+            )
+            for row in rows
+        ),
+        Decimal("0"),
+    )
 
 
 @transaction.atomic
@@ -39,9 +158,14 @@ def create_invoice(
     due_days: int | None = None,
     status: str = Invoice.Status.DRAFT,
     notes: str = "",
+    currency: str = "",
+    exchange_rate=None,
     user=None,
 ) -> Invoice:
     """Crée une facture (brouillon ou directement émise) avec ses lignes.
+
+    Les prix sont dans la devise de la facture : passer d'abord par
+    :func:`convert_lines` pour des tarifs de la clinique.
 
     ``lines`` : liste de dictionnaires ``{"label", "quantity", "unit_price"}``,
     avec ``"product"`` pour un article du stock (sorti à l'émission).
@@ -53,9 +177,12 @@ def create_invoice(
     if consultation is not None and consultation.clinic_id != clinic.pk:
         raise ValidationError(_("La consultation n'appartient pas à cette clinique."))
 
+    currency, exchange_rate = resolve_currency(clinic, currency, exchange_rate)
+
     cleaned = [
         {
             "product": item.get("product"),
+            "base_unit_price": item.get("base_unit_price"),
             "label": str(item.get("label") or "").strip()[:160],
             "quantity": Decimal(str(item.get("quantity") or 1)),
             "unit_price": Decimal(str(item.get("unit_price") or 0)).quantize(
@@ -90,6 +217,9 @@ def create_invoice(
             else (clinic.tax_rate or Decimal("0"))
         ),
         notes=notes or "",
+        currency=currency,
+        base_currency=clinic.currency,
+        exchange_rate=exchange_rate,
         status=status,
         created_by=user if getattr(user, "is_authenticated", False) else None,
     )
@@ -334,7 +464,15 @@ def _lines_for(item) -> list[dict]:
 
 @transaction.atomic
 def invoice_billable_items(
-    *, clinic, patient, items, consultation=None, extra_lines=(), user=None
+    *,
+    clinic,
+    patient,
+    items,
+    consultation=None,
+    extra_lines=(),
+    currency="",
+    exchange_rate=None,
+    user=None,
 ) -> Invoice:
     """Crée une facture brouillon à partir d'actes et de demandes d'examens.
 
@@ -361,7 +499,9 @@ def invoice_billable_items(
         clinic=clinic,
         patient=patient,
         consultation=consultation,
-        lines=lines,
+        lines=convert_lines(clinic, lines, currency, exchange_rate),
+        currency=currency,
+        exchange_rate=exchange_rate,
         user=user,
     )
     for item in items:
@@ -419,7 +559,15 @@ def consultations_to_bill(clinic):
 
 @transaction.atomic
 def bill_consultation(
-    consultation, *, fee_act=None, item_keys=None, medicines=(), issue=False, user=None
+    consultation,
+    *,
+    fee_act=None,
+    item_keys=None,
+    medicines=(),
+    currency="",
+    exchange_rate=None,
+    issue=False,
+    user=None,
 ) -> Invoice:
     """Facture une consultation : tarif, actes, examens et médicaments.
 
@@ -457,6 +605,8 @@ def bill_consultation(
             product_line(consultation.clinic, row["product"], row["quantity"])
             for row in medicines
         ],
+        currency=currency,
+        exchange_rate=exchange_rate,
         user=user,
     )
     for row in medicines:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django import forms
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .models import Patient
@@ -91,6 +92,28 @@ class PatientForm(forms.ModelForm):
         if cleaned.get("is_pregnant") and cleaned.get("gender") == Patient.Gender.MALE:
             self.add_error("is_pregnant", _("Incohérent avec le sexe indiqué."))
         return cleaned
+
+
+class QuickPatientForm(forms.ModelForm):
+    """Dossier minimal ouvert au vol ; il se complète ensuite sur la fiche."""
+
+    class Meta:
+        model = Patient
+        fields = ["last_name", "first_name", "phone", "gender", "birth_date"]
+        widgets = {
+            "birth_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-control"
+
+    def clean_birth_date(self):
+        value = self.cleaned_data.get("birth_date")
+        if value and value > timezone.localdate():
+            raise forms.ValidationError(_("La date de naissance est future."))
+        return value
 
 
 class PatientFilterForm(forms.Form):

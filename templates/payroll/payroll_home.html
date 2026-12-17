@@ -24,15 +24,15 @@
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "À payer" %}</p>
-        <p class="card__value">{{ summary.pending_total|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ summary.pending_total|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Payés cette période" %}</p>
-        <p class="card__value">{{ summary.paid_total|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ summary.paid_total|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Masse salariale de la période" %}</p>
-        <p class="card__value">{{ summary.mass_payroll|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ summary.mass_payroll|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
 </section>
 
@@ -41,7 +41,7 @@
     {% for card in period_cards %}
     <a class="card card--stat" href="{% url 'web:period-detail' card.period %}">
         <p class="card__label">{{ card.period }}</p>
-        <p class="card__value">{{ card.mass_payroll|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ card.mass_payroll|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
         <p class="muted">
             {% blocktranslate with drafts=card.drafts paid=card.paid %}{{ drafts }} à établir / {{ paid }} payés{% endblocktranslate %}
         </p>

@@ -31,19 +31,19 @@
 <section class="grid grid--4">
     <div class="card card--stat">
         <p class="card__label">{% translate "Salaire de base" %}</p>
-        <p class="card__value">{{ payslip.base_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ payslip.base_amount|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Primes" %}</p>
-        <p class="card__value">{{ payslip.bonus_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ payslip.bonus_amount|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Retenues" %}</p>
-        <p class="card__value">{{ payslip.deduction_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ payslip.deduction_amount|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Net à payer" %}</p>
-        <p class="card__value">{{ payslip.net_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ payslip.net_amount|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
 </section>
 

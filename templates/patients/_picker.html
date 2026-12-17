@@ -1,0 +1,93 @@
+{% load i18n %}
+{# Choix d'un patient par son nom, ou nouveau dossier ; attend ``form.patient`` et ``new_patient_form``. #}
+<div class="field field--full picker" data-picker>
+    <label for="patient-search">{% translate "Patient" %}</label>
+    <input type="search" id="patient-search" name="q" class="form-control" autocomplete="off"
+           value="{% if selected_patient %}{{ selected_patient.display_name }}{% else %}{{ patient_needle }}{% endif %}"
+           placeholder="{% translate 'Écrivez le nom du patient…' %}" aria-controls="patient-results"
+           hx-get="{% url 'web:patient-picker' %}" hx-trigger="input changed delay:250ms, focus"
+           hx-target="#patient-results" hx-sync="this:replace">
+    {{ form.patient }}
+    <input type="hidden" name="create_patient" value="{% if creating_patient %}1{% endif %}">
+    <p class="picker__chosen" data-chosen role="status"{% if not selected_patient %} hidden{% endif %}>{% translate "Dossier sélectionné :" %} <strong>{{ selected_patient.display_name }}</strong></p>
+    {% for error in form.patient.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+    <div id="patient-results" class="picker__results" hidden></div>
+</div>
+<div class="field--full picker__new" data-new-form{% if not creating_patient %} hidden{% endif %}>
+    <p><strong>{% translate "Nouveau patient" %}</strong> <span class="muted small">{% translate "Son dossier est créé au démarrage de la consultation." %}</span></p>
+    <div class="form-grid form-grid--3">
+        {% for field in new_patient_form %}{% include "includes/field.html" %}{% endfor %}
+    </div>
+    <button type="button" class="btn btn--ghost btn--sm" data-cancel-new>{% translate "Choisir un patient existant" %}</button>
+</div>
+<script>
+(function () {
+    var picker = document.querySelector("[data-picker]");
+    var search = document.getElementById("patient-search");
+    var results = document.getElementById("patient-results");
+    var chosen = picker.querySelector("[data-chosen]");
+    var patient = picker.querySelector("input[name='patient']");
+    var create = picker.querySelector("input[name='create_patient']");
+    var newForm = document.querySelector("[data-new-form]");
+
+    function choose(id, name) {
+        patient.value = id;
+        chosen.hidden = !id;
+        chosen.querySelector("strong").textContent = name;
+    }
+    function setCreating(active) {
+        create.value = active ? "1" : "";
+        newForm.hidden = !active;
+    }
+    // Retoucher le nom annule le choix : jamais un nom affiché pour un autre dossier.
+    search.addEventListener("input", function () {
+        results.hidden = true; // l'ancienne liste ne correspond plus à la saisie
+        choose("", "");
+        setCreating(false);
+    });
+    search.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") { results.hidden = true; }
+        if (event.key === "Enter" || event.key === "ArrowDown") {
+            event.preventDefault();
+            var first = results.querySelector("button");
+            if (first && !results.hidden) { first.focus(); }
+        }
+    });
+    results.addEventListener("htmx:afterSwap", function () { results.hidden = false; });
+    results.addEventListener("keydown", function (event) {
+        var step = { ArrowDown: "nextElementSibling", ArrowUp: "previousElementSibling" }[event.key];
+        if (event.key === "Escape") { results.hidden = true; }
+        if (!step) { return; }
+        event.preventDefault();
+        var target = document.activeElement[step];
+        while (target && target.tagName !== "BUTTON") { target = target[step]; }
+        if (target) { target.focus(); }
+    });
+    results.addEventListener("click", function (event) {
+        var option = event.target.closest("button");
+        if (!option) { return; }
+        results.hidden = true;
+        if (option.dataset.patient) {
+            search.value = option.dataset.name;
+            choose(option.dataset.patient, option.dataset.name);
+            setCreating(false);
+            picker.closest("form").querySelector("[name='kind']").focus();
+            return;
+        }
+        // Même ordre que l'affichage des dossiers : nom, puis prénom.
+        var words = option.dataset.newPatient.split(/\s+/).filter(Boolean);
+        newForm.querySelector("[name$='last_name']").value = words.shift() || "";
+        newForm.querySelector("[name$='first_name']").value = words.join(" ");
+        choose("", "");
+        setCreating(true);
+        newForm.querySelector("input").focus();
+    });
+    newForm.querySelector("[data-cancel-new]").addEventListener("click", function () {
+        setCreating(false);
+        search.focus();
+    });
+    document.addEventListener("click", function (event) {
+        if (!picker.contains(event.target)) { results.hidden = true; }
+    });
+})();
+</script>

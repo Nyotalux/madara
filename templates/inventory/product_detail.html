@@ -44,7 +44,7 @@
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Valeur du stock" %}</p>
-        <p class="card__value">{{ product.stock_value|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ product.stock_value|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
 </section>
 

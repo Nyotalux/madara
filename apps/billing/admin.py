@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-from .models import Invoice, InvoiceLine, Payment
+from .models import DailyRate, Invoice, InvoiceLine, Payment
 
 
 class InvoiceLineInline(admin.TabularInline):
@@ -49,6 +49,9 @@ class InvoiceAdmin(admin.ModelAdmin):
     )
     readonly_fields = (
         "reference",
+        "currency",
+        "base_currency",
+        "exchange_rate",
         "paid_amount",
         "paid_at",
         "cancelled_at",
@@ -67,7 +70,7 @@ class InvoiceAdmin(admin.ModelAdmin):
 
     @admin.display(description=_("total"))
     def total_display(self, obj):
-        return obj.total
+        return f"{obj.total} {obj.currency_label}"
 
 
 @admin.register(Payment)
@@ -84,3 +87,10 @@ class PaymentAdmin(admin.ModelAdmin):
     search_fields = ("reference", "invoice__reference", "invoice__patient__last_name")
     raw_id_fields = ("invoice",)
     date_hierarchy = "paid_at"
+
+
+@admin.register(DailyRate)
+class DailyRateAdmin(admin.ModelAdmin):
+    list_display = ("date", "usd_rate", "clinic", "created_by")
+    list_filter = ("clinic",)
+    date_hierarchy = "date"

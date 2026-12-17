@@ -28,15 +28,15 @@
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "À payer" %}</p>
-        <p class="card__value">{{ summary.pending_total|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ summary.pending_total|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Payés" %}</p>
-        <p class="card__value">{{ summary.paid_total|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ summary.paid_total|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Masse salariale" %}</p>
-        <p class="card__value">{{ summary.mass_payroll|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ summary.mass_payroll|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
 </section>
 

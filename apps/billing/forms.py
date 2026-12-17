@@ -9,6 +9,7 @@ from django.forms import formset_factory, modelformset_factory
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.services import active_acts
+from apps.common import currencies
 from apps.consultations.models import Consultation
 from apps.inventory.models import Product
 from apps.inventory.services import sellable_products
@@ -18,7 +19,89 @@ from . import services
 from .models import Invoice, InvoiceLine, Payment
 
 
-class InvoiceForm(forms.ModelForm):
+class CurrencyFieldsMixin:
+    """Devise et taux de change, avec un taux proposé pour chacune."""
+
+    def add_currency_fields(self, clinic, invoice=None):
+        editing = invoice is not None and invoice.pk
+        self.base_currency = invoice.base_currency if editing else clinic.currency
+        current = invoice.currency if editing else self.base_currency
+        choices = currencies.currency_choices(
+            self.base_currency, codes=currencies.BILLING_CURRENCIES
+        )
+        rates = services.suggested_rates(clinic)
+        if editing and invoice.is_converted:
+            rates[current] = invoice.exchange_rate
+        self.fields["currency"] = forms.ChoiceField(
+            label=_("Devise de la facture"),
+            choices=choices,
+            initial=current,
+            required=False,
+        )
+        self.fields["exchange_rate"] = forms.DecimalField(
+            label=_("Taux de change"),
+            min_value=Decimal("0.000001"),
+            max_digits=16,
+            decimal_places=6,
+            required=False,
+            localize=True,
+            initial=(
+                currencies.format_rate(invoice.exchange_rate)
+                if editing and invoice.is_converted
+                else None
+            ),
+            help_text=" ; ".join(
+                currencies.quote(code, self.base_currency)
+                for code, _label in choices
+                if code != self.base_currency
+            ),
+        )
+        #: Lu par le script de la page (``billing/_currency.html``).
+        self.currency_data = {
+            code: {
+                "symbol": currencies.symbol(code),
+                "quote": currencies.quote(code, self.base_currency),
+                "strong": currencies.is_stronger(code, self.base_currency),
+                "base": code == self.base_currency,
+                "rate": currencies.format_rate(rates[code]) if code in rates else "",
+            }
+            for code, _label in choices
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        currency = cleaned.get("currency") or self.base_currency
+        cleaned["currency"] = currency
+        if currency == self.base_currency:
+            cleaned["exchange_rate"] = Decimal("1")
+        elif not cleaned.get("exchange_rate") and "exchange_rate" not in self.errors:
+            self.add_error(
+                "exchange_rate",
+                _("Indiquez le taux de change (%(quote)s).")
+                % {"quote": currencies.quote(currency, self.base_currency)},
+            )
+        return cleaned
+
+
+class DailyRateForm(forms.Form):
+    """Taux de référence du dollar pour une journée."""
+
+    date = forms.DateField(widget=forms.HiddenInput())
+    usd_rate = forms.DecimalField(
+        label=_("1 $ en francs congolais (FC)"),
+        min_value=Decimal("0.000001"),
+        max_digits=16,
+        decimal_places=6,
+        required=False,
+        localize=True,
+        widget=forms.TextInput(
+            attrs={"class": "form-control", "inputmode": "decimal", "placeholder": "2800"}
+        ),
+        help_text=_("Laissez vide pour reprendre le taux précédent."),
+    )
+
+
+class InvoiceForm(CurrencyFieldsMixin, forms.ModelForm):
     """En-tête de facture : patient, consultation d'origine, TVA, échéance."""
 
     due_days = forms.IntegerField(
@@ -53,6 +136,7 @@ class InvoiceForm(forms.ModelForm):
         self.fields["consultation"].queryset = consultation_queryset
         self.fields["consultation"].required = False
         self.fields["tax_rate"].help_text = _("0,20 = 20 % ; 0 = exonéré.")
+        self.add_currency_fields(clinic, self.instance)
 
     def clean_tax_rate(self):
         value = self.cleaned_data.get("tax_rate")
@@ -86,7 +170,7 @@ class InvoiceLineForm(forms.Form):
     unit_price = forms.DecimalField(
         label=_("Prix unitaire"),
         min_value=Decimal("0"),
-        max_digits=10,
+        max_digits=14,
         decimal_places=2,
         required=False,
         localize=True,
@@ -110,7 +194,7 @@ InvoiceLineFormSet = formset_factory(InvoiceLineForm, extra=5, can_delete=False)
 def _product_label(product) -> str:
     return _("%(name)s — %(price)s (stock : %(stock)s)") % {
         "name": product.name,
-        "price": f"{product.sale_price:.2f}",
+        "price": f"{product.sale_price:.2f} {product.clinic.currency_label}",
         "stock": f"{product.stock_quantity.normalize():f}",
     }
 
@@ -141,7 +225,7 @@ class ProductLineForm(forms.Form):
 ProductLineFormSet = formset_factory(ProductLineForm, extra=3, can_delete=False)
 
 
-class ConsultationBillingForm(forms.Form):
+class ConsultationBillingForm(CurrencyFieldsMixin, forms.Form):
     """Ce qu'on facture d'une consultation : tarif, actes, examens, médicaments."""
 
     fee_act = forms.ModelChoiceField(
@@ -156,6 +240,7 @@ class ConsultationBillingForm(forms.Form):
     def __init__(self, *args, consultation, **kwargs):
         super().__init__(*args, **kwargs)
         clinic = consultation.clinic
+        self.add_currency_fields(clinic)
         self.fee_recorded = services.has_consultation_fee(consultation)
         if self.fee_recorded:
             del self.fields["fee_act"]
@@ -164,13 +249,19 @@ class ConsultationBillingForm(forms.Form):
             field = self.fields["fee_act"]
             field.queryset = fees
             field.empty_label = _("Aucun tarif : consultation non facturée")
-            field.label_from_instance = lambda act: f"{act.name} — {act.price:.2f}"
+            field.label_from_instance = lambda act: (
+                f"{act.name} — {act.price:.2f} {clinic.currency_label}"
+            )
             # Plusieurs tarifs : à l'utilisateur de dire lequel s'applique.
             field.initial = fees.first() if len(fees) == 1 else None
 
         billable = services.billable_items_for_consultation(consultation)
         self.fields["items"].choices = [
-            (services.item_key(item), _billable_label(item)) for item in billable
+            (
+                services.item_key(item),
+                f"{_billable_label(item)} {clinic.currency_label}",
+            )
+            for item in billable
         ]
         self.fields["items"].initial = [services.item_key(item) for item in billable]
 

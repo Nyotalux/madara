@@ -37,7 +37,7 @@
         <p class="card__value">{{ inventory_stats.products }} {% translate "produits" %}</p>
         <ul class="list small">
             <li class="list__item"><span>{% translate "Stock bas / ruptures" %}</span> <strong class="badge {% if inventory_stats.low_stock %}badge--warn{% else %}badge--ok{% endif %}">{{ inventory_stats.low_stock }}</strong></li>
-            <li class="list__item"><span>{% translate "Valeur du stock" %}</span> <strong>{{ inventory_stats.stock_value|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
+            <li class="list__item"><span>{% translate "Valeur du stock" %}</span> <strong>{{ inventory_stats.stock_value|floatformat:"2g" }} {{ clinic.currency_label }}</strong></li>
         </ul>
     </article>
 </section>
@@ -49,8 +49,8 @@
             <a class="btn btn--sm" href="{% url 'web:invoice-list' %}">{% translate "Gérer la facturation" %}</a>
         </div>
         <ul class="list">
-            <li class="list__item"><span>{% translate "Total facturé" %}</span> <strong>{{ billing_stats.total_invoiced|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
-            <li class="list__item"><span>{% translate "Total encaissé" %}</span> <strong>{{ billing_stats.total_collected|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
+            <li class="list__item"><span>{% translate "Total facturé" %}</span> <strong>{{ billing_stats.total_invoiced|floatformat:"2g" }} {{ clinic.currency_label }}</strong></li>
+            <li class="list__item"><span>{% translate "Total encaissé" %}</span> <strong>{{ billing_stats.total_collected|floatformat:"2g" }} {{ clinic.currency_label }}</strong></li>
             <li class="list__item"><span>{% translate "Factures impayées échues" %}</span> <strong class="badge {% if billing_stats.overdue_count %}badge--danger{% else %}badge--ok{% endif %}">{{ billing_stats.overdue_count }}</strong></li>
         </ul>
     </article>
@@ -62,7 +62,7 @@
         </div>
         <ul class="list">
             <li class="list__item"><span>{% translate "Bulletins établis" %}</span> <strong>{{ payroll_stats.payslips_count }}</strong></li>
-            <li class="list__item"><span>{% translate "Masse nette" %}</span> <strong>{{ payroll_stats.total_net|floatformat:"2g" }} {{ clinic.currency }}</strong></li>
+            <li class="list__item"><span>{% translate "Masse nette" %}</span> <strong>{{ payroll_stats.total_net|floatformat:"2g" }} {{ clinic.currency_label }}</strong></li>
         </ul>
     </article>
 </section>

@@ -34,12 +34,16 @@
     </div>
 {% endif %}
 
-<form method="post" class="form-card">
+<form method="post" class="form-card" novalidate>
     {% csrf_token %}
     <fieldset>
         <legend>{% translate "Patient et praticien" %}</legend>
         <div class="form-grid">
-            {% include "includes/field.html" with field=form.patient %}
+            {% if appointment %}
+                {% include "includes/field.html" with field=form.patient %}
+            {% else %}
+                {% include "patients/_picker.html" %}
+            {% endif %}
             {% include "includes/field.html" with field=form.practitioner %}
         </div>
     </fieldset>

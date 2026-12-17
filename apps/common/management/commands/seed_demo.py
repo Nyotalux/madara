@@ -360,7 +360,7 @@ class Command(BaseCommand):
                 "email": f"contact@{name.split()[1].lower()}.ma",
                 "tax_identifier": f"IF{index:07d}",
                 "license_number": f"AG-{2026}-{index:04d}",
-                "currency": "MAD",
+                "currency": "USD",
                 "tax_rate": 0,
             },
         )

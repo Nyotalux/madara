@@ -58,6 +58,12 @@
         </fieldset>
     {% endif %}
 
+    <fieldset>
+        <legend>{% translate "Devise" %}</legend>
+        <div class="form-grid">{% include "billing/_currency.html" %}</div>
+        <p class="muted small">{% translate "Les tarifs ci-dessus sont convertis dans la devise de la facture." %}</p>
+    </fieldset>
+
     <div class="form-actions">
         <button type="submit" class="btn btn--primary" name="emit" value="1">{% translate "Émettre la facture" %}</button>
         <button type="submit" class="btn" name="emit" value="0">{% translate "Enregistrer en brouillon" %}</button>

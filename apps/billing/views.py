@@ -7,12 +7,11 @@ accès à la facturation (cf. ``apps.billing.permissions`` et les décorateurs).
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db.models import Q, Sum
+from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -39,7 +38,10 @@ from .services import (
     add_payment,
     bill_consultation,
     cancel_invoice,
+    change_currency,
+    collected_total,
     consultations_to_bill,
+    convert_lines,
     create_invoice,
     delete_payment,
     invoice_exam_request,
@@ -101,11 +103,12 @@ def invoice_list(request):
             clinic=clinic, status=Invoice.Status.ISSUED
         ).count(),
         "overdue": overdue_invoices(clinic).count(),
-        "collected_month": Payment.objects.filter(
-            clinic=clinic, paid_at__gte=month_start
-        ).aggregate(total=Sum("amount"))["total"]
-        or Decimal("0"),
-        "outstanding": sum(invoice.amount_due for invoice in unpaid_invoices(clinic)),
+        "collected_month": collected_total(
+            Payment.objects.filter(clinic=clinic, paid_at__gte=month_start)
+        ),
+        "outstanding": sum(
+            invoice.amount_due_base for invoice in unpaid_invoices(clinic)
+        ),
     }
     context = {
         "form": form,
@@ -171,13 +174,18 @@ def invoice_create(request):
                 for cleaned in [subform.cleaned_line()]
                 if cleaned
             ]
+            quotation = {
+                "currency": form.cleaned_data["currency"],
+                "exchange_rate": form.cleaned_data["exchange_rate"],
+            }
             try:
                 if product_formset.is_bound:
-                    lines += [
+                    sold = [
                         product_line(clinic, row["product"], row.get("quantity") or 1)
                         for row in product_formset.cleaned_data
                         if row.get("product")
                     ]
+                    lines += convert_lines(clinic, sold, **quotation)
                 invoice = create_invoice(
                     clinic=clinic,
                     patient=form.cleaned_data["patient"],
@@ -191,6 +199,7 @@ def invoice_create(request):
                     ),
                     notes=form.cleaned_data.get("notes") or "",
                     lines=lines,
+                    **quotation,
                     user=request.user,
                 )
             except ValidationError as error:
@@ -233,12 +242,21 @@ def invoice_edit(request, pk: int):
     form = InvoiceForm(request.POST or None, instance=invoice, clinic=request.clinic)
     if request.method == "POST":
         if form.is_valid():
-            invoice = form.save(commit=False)
-            invoice.tax_rate = form.cleaned_data.get("tax_rate") or invoice.tax_rate
-            invoice.save()
-            messages.success(request, _("Facture mise à jour."))
-            return redirect("web:invoice-detail", pk=invoice.pk)
-        messages.error(request, _("Vérifiez le formulaire."))
+            try:
+                with transaction.atomic():
+                    invoice = form.save()
+                    change_currency(
+                        invoice,
+                        currency=form.cleaned_data["currency"],
+                        exchange_rate=form.cleaned_data["exchange_rate"],
+                    )
+            except ValidationError as error:
+                messages.error(request, _format_error(error))
+            else:
+                messages.success(request, _("Facture mise à jour."))
+                return redirect("web:invoice-detail", pk=invoice.pk)
+        else:
+            messages.error(request, _("Vérifiez le formulaire."))
 
     return render(
         request,
@@ -309,7 +327,7 @@ def invoice_payment(request, pk: int):
             messages.success(
                 request,
                 _("Règlement de %(montant)s enregistré.")
-                % {"montant": f"{payment.amount:.2f}"},
+                % {"montant": f"{payment.amount:.2f} {invoice.currency_label}"},
             )
             return redirect("web:invoice-detail", pk=invoice.pk)
     return render(
@@ -380,6 +398,8 @@ def invoice_from_consultation(request, pk: int):
                 fee_act=form.cleaned_data.get("fee_act"),
                 item_keys=form.cleaned_data["items"],
                 medicines=form.medicines(),
+                currency=form.cleaned_data["currency"],
+                exchange_rate=form.cleaned_data["exchange_rate"],
                 issue=issue,
                 user=request.user,
             )

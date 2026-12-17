@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-from .models import Consultation, Prescription, PrescriptionItem, VitalSignsMixin
+from .models import Consultation, DayNote, Prescription, PrescriptionItem, VitalSignsMixin
 
 
 class PrescriptionItemInline(admin.TabularInline):
@@ -100,3 +100,10 @@ class ConsultationAdmin(admin.ModelAdmin):
     @admin.display(description=_("statut"), ordering="status")
     def status_badge(self, obj):
         return obj.get_status_display()
+
+
+@admin.register(DayNote)
+class DayNoteAdmin(admin.ModelAdmin):
+    list_display = ("date", "text", "clinic", "created_by")
+    list_filter = ("clinic",)
+    date_hierarchy = "date"

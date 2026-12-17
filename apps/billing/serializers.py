@@ -21,7 +21,7 @@ class InvoiceLineSerializer(serializers.Serializer):
         min_value=Decimal("0.01"),
     )
     unit_price = serializers.DecimalField(
-        max_digits=10, decimal_places=2, min_value=Decimal("0")
+        max_digits=14, decimal_places=2, min_value=Decimal("0")
     )
 
 
@@ -50,11 +50,12 @@ class InvoiceSerializer(serializers.ModelSerializer):
         source="consultation.reference", read_only=True
     )
     amount_excl_tax = serializers.DecimalField(
-        max_digits=10, decimal_places=2, read_only=True
+        max_digits=14, decimal_places=2, read_only=True
     )
-    tax_amount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    amount_due = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    tax_amount = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    total = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    amount_due = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    total_base = serializers.DecimalField(max_digits=16, decimal_places=2, read_only=True)
     is_overdue = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -70,10 +71,14 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "status",
             "issued_at",
             "due_at",
+            "currency",
+            "base_currency",
+            "exchange_rate",
             "tax_rate",
             "amount_excl_tax",
             "tax_amount",
             "total",
+            "total_base",
             "paid_amount",
             "amount_due",
             "is_overdue",
@@ -86,6 +91,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "reference",
             "status",
             "issued_at",
+            "currency",
+            "base_currency",
+            "exchange_rate",
             "paid_amount",
             "created_at",
             "updated_at",
@@ -105,6 +113,8 @@ class InvoiceCreateSerializer(serializers.ModelSerializer):
             "patient",
             "consultation",
             "tax_rate",
+            "currency",
+            "exchange_rate",
             "notes",
             "lines",
             "emit",
@@ -124,7 +134,7 @@ class InvoicePaymentSerializer(serializers.Serializer):
     """Encaissement d'une facture via l'API."""
 
     amount = serializers.DecimalField(
-        max_digits=10, decimal_places=2, min_value=Decimal("0.01")
+        max_digits=14, decimal_places=2, min_value=Decimal("0.01")
     )
     method = serializers.ChoiceField(choices=Payment.Method.choices)
     paid_at = serializers.DateTimeField(required=False)

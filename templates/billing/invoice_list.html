@@ -26,11 +26,11 @@
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Encaissé ce mois" %}</p>
-        <p class="card__value">{{ stats.collected_month|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ stats.collected_month|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Reste à encaisser" %}</p>
-        <p class="card__value">{{ stats.outstanding|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ stats.outstanding|floatformat:"2g" }} <small>{{ current_clinic.currency_label }}</small></p>
     </div>
 </section>
 
@@ -78,7 +78,7 @@
             </td>
             <td>{{ invoice.issued_at|date:"d/m/Y"|default:"—" }}</td>
             <td>{{ invoice.due_at|date:"d/m/Y"|default:"—" }}</td>
-            <td class="num">{{ invoice.amount_due|floatformat:"2g" }}</td>
+            <td class="num">{{ invoice.amount_due|floatformat:"2g" }} {{ invoice.currency_label }}</td>
         </tr>
         {% endfor %}
     </tbody>

@@ -15,7 +15,7 @@ from apps.accounts.models import Membership
 from apps.appointments.models import Appointment
 from apps.appointments.services import clinic_timezone, day_bounds, local_now, week_bounds
 from apps.billing.models import Invoice, Payment
-from apps.billing.services import overdue_invoices
+from apps.billing.services import collected_total, overdue_invoices
 from apps.common.decorators import require_clinic
 from apps.consultations.models import Consultation
 from apps.inventory.models import Product
@@ -107,10 +107,10 @@ def dashboard(request):
 
     invoices_qs = Invoice.objects.filter(clinic=clinic).prefetch_related("lines")
     total_invoiced = sum(
-        inv.total for inv in invoices_qs.exclude(status=Invoice.Status.CANCELLED)
+        inv.total_base for inv in invoices_qs.exclude(status=Invoice.Status.CANCELLED)
     )
     unpaid_overdue = list(overdue_invoices(clinic))
-    overdue_amount = sum(inv.amount_due for inv in unpaid_overdue)
+    overdue_amount = sum(inv.amount_due_base for inv in unpaid_overdue)
 
     context = {
         "clinic": clinic,
@@ -183,10 +183,10 @@ def reporting(request):
         },
         "billing_stats": {
             "total_invoiced": sum(
-                inv.total for inv in invoices_qs.exclude(status=Invoice.Status.CANCELLED)
+                inv.total_base
+                for inv in invoices_qs.exclude(status=Invoice.Status.CANCELLED)
             ),
-            "total_collected": payments_qs.aggregate(total=Sum("amount"))["total"]
-            or Decimal("0"),
+            "total_collected": collected_total(payments_qs),
             "overdue_count": len(list(overdue_invoices(clinic))),
         },
         "payroll_stats": {

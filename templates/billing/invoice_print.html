@@ -54,11 +54,13 @@
         <tfoot>
             <tr><th colspan="3">{% translate "Total hors taxe" %}</th><td class="num">{{ invoice.amount_excl_tax|floatformat:"2g" }}</td></tr>
             <tr><th colspan="3">{% translate "TVA" %}</th><td class="num">{{ invoice.tax_amount|floatformat:"2g" }}</td></tr>
-            <tr><th colspan="3">{% translate "Total à payer" %}</th><td class="num"><strong>{{ invoice.total|floatformat:"2g" }}</strong></td></tr>
+            <tr><th colspan="3">{% translate "Total à payer" %}</th><td class="num"><strong>{{ invoice.total|floatformat:"2g" }} {{ invoice.currency_label }}</strong></td></tr>
             <tr><th colspan="3">{% translate "Déjà réglé" %}</th><td class="num">{{ invoice.paid_amount|floatformat:"2g" }}</td></tr>
-            <tr><th colspan="3">{% translate "Reste à payer" %}</th><td class="num"><strong>{{ invoice.amount_due|floatformat:"2g" }}</strong></td></tr>
+            <tr><th colspan="3">{% translate "Reste à payer" %}</th><td class="num"><strong>{{ invoice.amount_due|floatformat:"2g" }} {{ invoice.currency_label }}</strong></td></tr>
         </tfoot>
     </table>
+
+    {% if invoice.is_converted %}<p class="muted">{% translate "Taux appliqué :" %} {{ invoice.rate_label }}</p>{% endif %}
 
     <p class="muted">{% translate "Document généré par Madara — gestion de clinique." %}</p>
     <a class="btn btn--ghost" href="{% url 'web:invoice-detail' invoice.pk %}">{% translate "Retour à la facture" %}</a>

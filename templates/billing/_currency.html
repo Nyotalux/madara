@@ -1,0 +1,47 @@
+{% load i18n %}
+{# Devise et taux d'une facture ; attend ``form`` (CurrencyFieldsMixin). #}
+{% include "includes/field.html" with field=form.currency %}
+<div class="field" data-rate-field>
+    <label for="{{ form.exchange_rate.id_for_label }}">{{ form.exchange_rate.label }}</label>
+    {{ form.exchange_rate }}
+    <p class="field__help" data-rate-help>{{ form.exchange_rate.help_text }}</p>
+    {% for error in form.exchange_rate.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+</div>
+{{ form.currency_data|json_script:"currency-data" }}
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById("currency-data").textContent);
+    var currency = document.getElementById("{{ form.currency.id_for_label }}");
+    var rate = document.getElementById("{{ form.exchange_rate.id_for_label }}");
+    var field = document.querySelector("[data-rate-field]");
+    var help = document.querySelector("[data-rate-help]");
+
+    // Tarif de la clinique converti dans la devise choisie ; "" sans taux valable.
+    window.convertPrice = function (price) {
+        var info = data[currency.value];
+        if (info.base) { return price; }
+        var value = parseFloat(rate.value.replace(/\s/g, "").replace(",", "."));
+        if (!(value > 0)) { return ""; }
+        var converted = info.strong ? price / value : price * value;
+        return converted.toFixed(2).replace(".", ",");
+    };
+    function notify() { document.dispatchEvent(new Event("currency:change")); }
+    function refresh() {
+        var info = data[currency.value];
+        field.hidden = info.base;
+        rate.required = !info.base;
+        help.textContent = info.quote;
+        document.querySelectorAll("[data-currency-symbol]").forEach(function (node) {
+            node.textContent = info.symbol;
+        });
+    }
+    currency.addEventListener("change", function () {
+        rate.value = data[currency.value].rate;
+        refresh();
+        notify();
+    });
+    rate.addEventListener("input", notify);
+    document.addEventListener("DOMContentLoaded", refresh);
+    refresh();
+})();
+</script>

@@ -33,7 +33,9 @@
             <label for="{{ form.due_days.id_for_label }}">{{ form.due_days.label }}</label>
             {{ form.due_days }}
         </p>
+        {% include "billing/_currency.html" %}
     </div>
+    {% if editing %}<p class="muted">{% translate "Changer la devise ou le taux recalcule les lignes de la facture." %}</p>{% endif %}
 
     {% if not editing %}
     {% if has_products %}
@@ -50,7 +52,7 @@
                 {% endfor %}
             </tbody>
         </table>
-        <p class="muted">{% translate "Facturés au prix de vente ; le stock est diminué à l'émission." %}</p>
+        <p class="muted">{% translate "Facturés au prix de vente, converti dans la devise de la facture ; le stock est diminué à l'émission." %}</p>
     {% endif %}
 
     <h2>{% translate "Prestations" %}</h2>
@@ -61,7 +63,7 @@
             <tr>
                 <th>{% translate "Prestation" %}</th>
                 <th class="col-sm">{% translate "Qté" %}</th>
-                <th class="col-md">{% translate "Prix unitaire" %}</th>
+                <th class="col-md">{% translate "Prix unitaire" %} (<span data-currency-symbol>{{ current_clinic.currency_label }}</span>)</th>
             </tr>
         </thead>
         <tbody>
@@ -77,7 +79,7 @@
     <p class="muted">{% translate "Laissez les rangées inutilisées vides." %}{% if price_list %} {% translate "Choisissez une prestation du catalogue : son tarif est repris automatiquement." %}{% endif %}</p>
     {% if price_list %}
         <datalist id="catalogue-prestations">
-            {% for row in price_list %}<option value="{{ row.label }}" data-price="{{ row.price|floatformat:2 }}"></option>{% endfor %}
+            {% for row in price_list %}<option value="{{ row.label }}" data-price="{{ row.price|floatformat:'2u' }}"></option>{% endfor %}
         </datalist>
         <script>
         document.addEventListener("change", function (event) {
@@ -89,7 +91,19 @@
             );
             var row = input.closest("tr");
             var price = row && row.querySelector("input[name$='-unit_price']");
-            if (option && price && !price.value) { price.value = option.dataset.price; }
+            if (option && price && (!price.value || price.dataset.origin)) {
+                price.dataset.origin = option.dataset.price;
+                price.value = window.convertPrice(price.dataset.origin);
+            }
+        });
+        // Un prix corrigé à la main n'est plus recalculé.
+        document.addEventListener("input", function (event) {
+            if (event.target.matches("input[name$='-unit_price']")) { delete event.target.dataset.origin; }
+        });
+        document.addEventListener("currency:change", function () {
+            document.querySelectorAll("input[data-origin]").forEach(function (price) {
+                price.value = window.convertPrice(price.dataset.origin);
+            });
         });
         </script>
     {% endif %}

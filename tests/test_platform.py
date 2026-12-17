@@ -221,7 +221,7 @@ def test_creation_d_une_clinique(client, superadmin):
     data = {
         "name": "Clinique Atlas",
         "country": "Maroc",
-        "currency": "MAD",
+        "currency": "USD",
         "timezone": "Africa/Casablanca",
         "appointment_slot_minutes": 20,
         "is_active": "on",

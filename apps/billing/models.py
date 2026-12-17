@@ -10,7 +10,10 @@ règlements — voir ``apps.billing.services`` pour les règles :
 - cycle : brouillon → émise → (partiellement payée) → payée ; annulation
   possible uniquement sans aucun règlement ;
 - un règlement ne peut pas dépasser le reste à payer ;
-- ``due_at`` (échéance) alimente la liste des impayés et les relances.
+- ``due_at`` (échéance) alimente la liste des impayés et les relances ;
+- lignes et règlements sont dans la devise de la facture. Le taux est figé sur
+  chaque facture ; ``total_base`` et ``amount_due_base`` donnent la valeur dans
+  la devise de la clinique, seule à pouvoir être additionnée.
 """
 
 from __future__ import annotations
@@ -18,11 +21,13 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.common.models import BaseModel, CommentMixin
+from apps.common import currencies
+from apps.common.models import BaseModel, ClinicScopedModel, CommentMixin
 from apps.common.numbers import next_sequence
 
 
@@ -80,9 +85,26 @@ class Invoice(BaseModel, CommentMixin):
         default=Decimal("0"),
         help_text=_("Ex. : 0.2000 pour 20 % ; 0 pour exonéré."),
     )
+    currency = models.CharField(
+        _("devise"),
+        max_length=8,
+        blank=True,
+        help_text=_("Devise de la clinique si elle n'est pas précisée."),
+    )
+    base_currency = models.CharField(
+        _("devise de la clinique"), max_length=8, blank=True, editable=False
+    )
+    exchange_rate = models.DecimalField(
+        _("taux de change"),
+        max_digits=16,
+        decimal_places=6,
+        default=Decimal("1"),
+        validators=[MinValueValidator(Decimal("0.000001"))],
+        help_text=_("Unités de la devise faible pour 1 de la devise forte."),
+    )
     paid_amount = models.DecimalField(
         _("montant encaissé"),
-        max_digits=10,
+        max_digits=14,
         decimal_places=2,
         default=Decimal("0"),
         editable=False,
@@ -120,6 +142,8 @@ class Invoice(BaseModel, CommentMixin):
                 raise ValidationError(_("Le patient appartient à une autre clinique."))
             if not self.clinic_id:
                 self.clinic = self.patient.clinic
+        self.base_currency = self.base_currency or self.clinic.currency
+        self.currency = self.currency or self.base_currency
         if not self.reference:
             self.reference = next_sequence(self.clinic, "invoice", "FAC", digits=5)
         super().save(*args, **kwargs)
@@ -189,6 +213,38 @@ class Invoice(BaseModel, CommentMixin):
     def amount_due(self) -> Decimal:
         return max(self.total - (self.paid_amount or Decimal("0")), Decimal("0"))
 
+    # -- Devise -----------------------------------------------------------
+
+    def to_base(self, amount) -> Decimal:
+        """Montant de la facture exprimé dans la devise de la clinique."""
+        return currencies.to_base(
+            amount, self.currency, self.base_currency, self.exchange_rate
+        )
+
+    @property
+    def total_base(self) -> Decimal:
+        return self.to_base(self.total)
+
+    @property
+    def amount_due_base(self) -> Decimal:
+        return self.to_base(self.amount_due)
+
+    @property
+    def is_converted(self) -> bool:
+        return self.currency != self.base_currency
+
+    @property
+    def currency_label(self) -> str:
+        return currencies.symbol(self.currency)
+
+    @property
+    def base_currency_label(self) -> str:
+        return currencies.symbol(self.base_currency)
+
+    @property
+    def rate_label(self) -> str:
+        return currencies.quote(self.currency, self.base_currency, self.exchange_rate)
+
     # -- État -------------------------------------------------------------
 
     @property
@@ -245,7 +301,16 @@ class InvoiceLine(models.Model):
     quantity = models.DecimalField(
         _("quantité"), max_digits=6, decimal_places=2, default=Decimal("1")
     )
-    unit_price = models.DecimalField(_("prix unitaire"), max_digits=10, decimal_places=2)
+    unit_price = models.DecimalField(_("prix unitaire"), max_digits=14, decimal_places=2)
+    base_unit_price = models.DecimalField(
+        _("tarif d'origine"),
+        max_digits=14,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_("Tarif de la clinique avant conversion ; vide si saisi à la main."),
+    )
 
     class Meta:
         verbose_name = _("ligne de facture")
@@ -277,7 +342,7 @@ class Payment(BaseModel):
         on_delete=models.CASCADE,
         related_name="payments",
     )
-    amount = models.DecimalField(_("montant"), max_digits=10, decimal_places=2)
+    amount = models.DecimalField(_("montant"), max_digits=14, decimal_places=2)
     method = models.CharField(
         _("moyen de paiement"), max_length=12, choices=Method.choices
     )
@@ -296,3 +361,36 @@ class Payment(BaseModel):
 
     def __str__(self):
         return f"{self.invoice.reference} — {self.amount} ({self.get_method_display()})"
+
+
+class DailyRate(ClinicScopedModel):
+    """Taux de référence du dollar fixé par la clinique pour une journée.
+
+    Il vaut jusqu'au taux suivant et n'est que proposé aux nouvelles factures :
+    celles déjà établies gardent le leur.
+    """
+
+    date = models.DateField(_("date"))
+    usd_rate = models.DecimalField(
+        _("francs congolais pour 1 dollar"),
+        max_digits=16,
+        decimal_places=6,
+        validators=[MinValueValidator(Decimal("0.000001"))],
+    )
+
+    class Meta:
+        verbose_name = _("taux du jour")
+        verbose_name_plural = _("taux du jour")
+        ordering = ["-date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["clinic", "date"], name="uniq_daily_rate_per_clinic"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.date:%d/%m/%Y} — {self.label}"
+
+    @property
+    def label(self) -> str:
+        return currencies.quote("USD", "CDF", self.usd_rate)

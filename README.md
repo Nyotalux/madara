@@ -211,6 +211,20 @@ Les règles vivent dans `apps/accounts/services.py`.
 examens et médicaments prescrits. Le stock sort à l'émission de la facture et
 revient à son annulation ; un brouillon n'y touche pas.
 
+### Calendrier des consultations
+
+`/consultations/calendrier/` montre un mois, à n'importe quelle date : consultations,
+notes d'équipe (`DayNote`) et taux de référence du dollar (`DailyRate`). Un taux vaut
+jusqu'au suivant et n'est que proposé aux nouvelles factures.
+
+### Devises
+
+Une facture est établie dans la devise de la clinique, en dollars, en francs
+congolais ou en euros. Le taux, lu « 1 $ = 2800 FC », est figé sur la facture ;
+lignes et règlements sont dans sa devise. Pour additionner des factures, utiliser
+`total_base`, `amount_due_base` et `collected_total`. Règles de conversion :
+`apps/common/currencies.py`.
+
 ### Laboratoire et imagerie
 
 Les règles vivent dans `apps/diagnostics/services.py`.

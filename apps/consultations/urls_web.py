@@ -4,10 +4,30 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import views
+from . import calendar_views, views
 
 urlpatterns = [
     path("consultations/", views.consultation_list, name="consultation-list"),
+    path(
+        "consultations/calendrier/",
+        calendar_views.consultation_calendar,
+        name="consultation-calendar",
+    ),
+    path(
+        "consultations/calendrier/notes/",
+        calendar_views.day_note_add,
+        name="consultation-day-note",
+    ),
+    path(
+        "consultations/calendrier/notes/<int:pk>/retirer/",
+        calendar_views.day_note_delete,
+        name="consultation-day-note-delete",
+    ),
+    path(
+        "consultations/calendrier/taux/",
+        calendar_views.day_rate_set,
+        name="consultation-day-rate",
+    ),
     path("consultations/nouveau/", views.consultation_start, name="consultation-create"),
     path(
         "consultations/<int:pk>/",

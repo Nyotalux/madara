@@ -102,8 +102,8 @@ def next_sequence(
 # ---------------------------------------------------------------------------
 
 
-def format_money(amount, currency: str = "MAD") -> str:
-    """``1250`` -> ``1 250,00 MAD`` (format français)."""
+def format_money(amount, currency: str = "$") -> str:
+    """``1250`` -> ``1 250,00 $`` (format français)."""
     if amount is None:
         amount = 0
     formatted = f"{float(amount):,.2f}".replace(",", " ").replace(".", ",")

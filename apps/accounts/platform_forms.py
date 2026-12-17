@@ -8,6 +8,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from apps.common.currencies import currency_choices
+
 from .models import Clinic, Membership, Specialty, User
 
 
@@ -169,6 +171,14 @@ class ClinicForm(forms.ModelForm):
             "tax_rate": _("0,20 = 20 % ; 0 = exonéré."),
             "is_active": _("Décochée, son personnel n'y a plus accès."),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["currency"] = forms.ChoiceField(
+            label=_("Devise des tarifs"),
+            choices=currency_choices(self.instance.currency),
+            help_text=_("En changer ne convertit ni les tarifs ni les factures passées."),
+        )
 
     def clean_tax_rate(self):
         # Les factures attendent un ratio : 20 au lieu de 0,20 les bloquerait.

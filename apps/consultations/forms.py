@@ -13,6 +13,7 @@ from apps.patients.models import Patient
 from .models import (
     Consultation,
     ConsultationAct,
+    DayNote,
     Prescription,
     PrescriptionItem,
     VitalSignsMixin,
@@ -34,6 +35,25 @@ VITAL_WIDGETS = {
         attrs={"step": "0.1", "min": 20, "max": 200}
     ),
 }
+
+
+class DayNoteForm(forms.ModelForm):
+    """Note ajoutée à une journée du calendrier."""
+
+    class Meta:
+        model = DayNote
+        fields = ["date", "text"]
+        widgets = {
+            "date": forms.HiddenInput(),
+            "text": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "class": "form-control",
+                    "placeholder": _("Absence, réunion, consigne pour l'équipe…"),
+                }
+            ),
+        }
+        labels = {"text": _("Ajouter une note")}
 
 
 class ConsultationStartForm(forms.Form):
@@ -71,6 +91,7 @@ class ConsultationStartForm(forms.Form):
         clinic=None,
         appointment=None,
         lock_practitioner=None,
+        creating_patient=False,
         **kwargs,
     ):
         self.clinic = clinic
@@ -81,6 +102,15 @@ class ConsultationStartForm(forms.Form):
         if clinic is not None:
             self.fields["patient"].queryset = Patient.objects.filter(clinic=clinic)
             self.fields["practitioner"].queryset = practitioners_of(clinic)
+
+        if appointment is None:
+            # Choisi par son nom (``patients/_picker.html``), ou créé au démarrage.
+            patient = self.fields["patient"]
+            patient.widget = forms.HiddenInput()
+            patient.required = not creating_patient
+            patient.error_messages["required"] = _(
+                "Choisissez un patient dans la liste, ou créez son dossier."
+            )
 
         if appointment is not None:
             from .services import _kind_from_appointment

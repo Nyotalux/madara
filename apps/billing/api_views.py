@@ -107,6 +107,8 @@ class InvoiceViewSet(ClinicContextMixin, ModelViewSet):
                     Invoice.Status.ISSUED if data.get("emit") else Invoice.Status.DRAFT
                 ),
                 notes=data.get("notes") or "",
+                currency=data.get("currency") or "",
+                exchange_rate=data.get("exchange_rate"),
                 user=self.request.user,
             )
         except DjangoValidationError:

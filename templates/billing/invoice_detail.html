@@ -13,6 +13,7 @@
             · {{ invoice.patient.display_name }}
             {% if invoice.consultation %}· {% translate "Consultation" %} {{ invoice.consultation.reference }}{% endif %}
         </p>
+        {% if invoice.is_converted %}<p class="muted">{% translate "Taux :" %} {{ invoice.rate_label }} · {% translate "soit" %} {{ invoice.total_base|floatformat:"2g" }} {{ invoice.base_currency_label }}</p>{% endif %}
     </div>
     <div>
         <a class="btn btn--ghost" href="{% url 'web:invoice-print' invoice.pk %}" target="_blank" rel="noopener">{% translate "Imprimer" %}</a>
@@ -32,15 +33,15 @@
 <section class="grid grid--3">
     <div class="card card--stat">
         <p class="card__label">{% translate "Total (TTC)" %}</p>
-        <p class="card__value">{{ invoice.total|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ invoice.total|floatformat:"2g" }} <small>{{ invoice.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Encaissé" %}</p>
-        <p class="card__value">{{ invoice.paid_amount|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ invoice.paid_amount|floatformat:"2g" }} <small>{{ invoice.currency_label }}</small></p>
     </div>
     <div class="card card--stat">
         <p class="card__label">{% translate "Reste à payer" %}</p>
-        <p class="card__value">{{ invoice.amount_due|floatformat:"2g" }} <small>{{ current_clinic.currency }}</small></p>
+        <p class="card__value">{{ invoice.amount_due|floatformat:"2g" }} <small>{{ invoice.currency_label }}</small></p>
     </div>
 </section>
 
@@ -69,7 +70,7 @@
     <tfoot>
         <tr><th colspan="3">{% translate "Total hors taxe" %}</th><td class="num">{{ invoice.amount_excl_tax|floatformat:"2g" }}</td></tr>
         <tr><th colspan="3">{% translate "TVA" %} ({{ invoice.tax_rate|floatformat:"-4" }})</th><td class="num">{{ invoice.tax_amount|floatformat:"2g" }}</td></tr>
-        <tr><th colspan="3">{% translate "Total" %}</th><td class="num"><strong>{{ invoice.total|floatformat:"2g" }}</strong></td></tr>
+        <tr><th colspan="3">{% translate "Total" %}</th><td class="num"><strong>{{ invoice.total|floatformat:"2g" }} {{ invoice.currency_label }}</strong></td></tr>
     </tfoot>
 </table>
 
@@ -89,7 +90,7 @@
         {% for payment in invoice.payments.all %}
         <tr>
             <td>{{ payment.paid_at|date:"d/m/Y H:i" }}</td>
-            <td class="num">{{ payment.amount|floatformat:"2g" }}</td>
+            <td class="num">{{ payment.amount|floatformat:"2g" }} {{ invoice.currency_label }}</td>
             <td>{{ payment.get_method_display }}</td>
             <td>{{ payment.reference|default:"—" }}</td>
             {% if can_write %}

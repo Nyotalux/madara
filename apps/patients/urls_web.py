@@ -9,6 +9,7 @@ from . import views
 urlpatterns = [
     path("patients/", views.patient_list, name="patient-list"),
     path("patients/nouveau/", views.patient_create, name="patient-create"),
+    path("patients/choix/", views.patient_picker, name="patient-picker"),
     path("patients/recherche/", views.patient_autocomplete, name="patient-autocomplete"),
     path("patients/statistiques/", views.patient_stats, name="patient-stats"),
     path("patients/<int:pk>/", views.patient_detail, name="patient-detail"),

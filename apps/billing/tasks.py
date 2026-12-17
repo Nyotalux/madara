@@ -52,9 +52,9 @@ def send_overdue_invoice_reminders():
                 % {
                     "patient": invoice.patient.display_name,
                     "reference": invoice.reference,
-                    "montant": f"{invoice.total:.2f}",
+                    "montant": f"{invoice.total:.2f} {invoice.currency_label}",
                     "echeance": invoice.due_at.strftime("%d/%m/%Y"),
-                    "reste": f"{invoice.amount_due:.2f}",
+                    "reste": f"{invoice.amount_due:.2f} {invoice.currency_label}",
                 }
                 + "\n\n"
                 + _("Merci de vous rapprocher de l'accueil.")
@@ -97,7 +97,7 @@ def send_overdue_invoice_reminders():
                     % {
                         "reference": invoice.reference,
                         "patient": invoice.patient.display_name,
-                        "reste": f"{invoice.amount_due:.2f}",
+                        "reste": f"{invoice.amount_due:.2f} {invoice.currency_label}",
                         "jours": invoice.overdue_days,
                     }
                     for invoice in overdue[:15]
