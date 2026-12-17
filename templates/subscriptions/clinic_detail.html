@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Abonnement" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Abonnement" %}</h1>
+        <p class="muted">{{ current_clinic.name }}</p>
+    </div>
+</header>
+
+{% if subscription.is_blocked %}
+    <div class="alert alert--error">{% translate "La clinique est bloquée." %} {{ subscription.blocked_reason }}</div>
+{% endif %}
+
+<section class="card">
+    <dl class="details">
+        <dt>{% translate "État" %}</dt><dd>{% include "subscriptions/_state.html" %}</dd>
+        {% if subscription.plan %}
+            <dt>{% translate "Formule" %}</dt><dd>{{ subscription.plan.name }}</dd>
+            <dt>{% translate "Prix" %}</dt><dd>{{ subscription.plan.price|floatformat:"2g" }} {{ subscription.plan.currency_label }} {% blocktranslate count counter=subscription.plan.months %}par mois{% plural %}pour {{ counter }} mois{% endblocktranslate %}</dd>
+        {% endif %}
+        {% if subscription %}<dt>{% translate "Valable jusqu'au" %}</dt><dd>{{ subscription.ends_on|date:"d/m/Y"|default:_("sans échéance") }}</dd>{% endif %}
+    </dl>
+    <p class="muted small">{% translate "Pour renouveler ou changer de formule, contactez l'administrateur de la plateforme." %}</p>
+</section>
+
+<h2>{% translate "Paiements" %}</h2>
+{% include "subscriptions/_payments.html" %}
+{% endblock %}

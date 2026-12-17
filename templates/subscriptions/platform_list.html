@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Abonnements" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Abonnements" %}</h1>
+        <p class="muted">{% translate "Encaissé ce mois-ci :" %} {% for total, symbol in collected %}<strong>{{ total|floatformat:"2g" }} {{ symbol }}</strong>{% if not forloop.last %} · {% endif %}{% empty %}{% translate "rien" %}{% endfor %}</p>
+    </div>
+    <div class="page__actions">
+        <a class="btn btn--ghost" href="{% url 'web:platform-plans' %}">{% translate "Formules et prix" %}</a>
+        <a class="btn btn--primary" href="{% url 'web:platform-clinic-create' %}">{% translate "Nouvelle clinique" %}</a>
+    </div>
+</header>
+
+{% if not has_plans %}
+    <div class="alert">{% translate "Aucune formule n'est encore définie." %} <a href="{% url 'web:platform-plan-create' %}">{% translate "Créer une formule" %}</a></div>
+{% endif %}
+
+<nav class="tabs" aria-label="{% translate 'Filtrer par état' %}">
+    <a href="?"{% if not selected %} class="is-active" aria-current="page"{% endif %}>{% translate "Toutes" %} <span class="count">{{ total }}</span></a>
+    {% for value, label, count in tabs %}
+        <a href="?etat={{ value }}"{% if selected == value %} class="is-active" aria-current="page"{% endif %}>{{ label }} <span class="count">{{ count }}</span></a>
+    {% endfor %}
+</nav>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>{% translate "Clinique" %}</th>
+            <th>{% translate "Formule" %}</th>
+            <th>{% translate "Valable jusqu'au" %}</th>
+            <th>{% translate "État" %}</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for clinic in clinics %}
+            <tr>
+                <td><a href="{% url 'web:platform-subscription' clinic.pk %}">{{ clinic.name }}</a><div class="muted small">{{ clinic.city|default:"—" }}</div></td>
+                <td>{{ clinic.subscription.plan.name|default:"—" }}</td>
+                <td>{{ clinic.subscription.ends_on|date:"d/m/Y"|default:"—" }}</td>
+                <td>{% include "subscriptions/_state.html" with subscription=clinic.subscription %}</td>
+                <td class="table__actions"><a class="btn btn--secondary btn--sm" href="{% url 'web:platform-subscription' clinic.pk %}">{% translate "Gérer" %}</a></td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5" class="muted">{% translate "Aucune clinique dans cet état." %}</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

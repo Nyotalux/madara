@@ -34,6 +34,9 @@ class PaymentSerializer(serializers.ModelSerializer):
             "id",
             "invoice",
             "amount",
+            "received_currency",
+            "received_amount",
+            "exchange_rate",
             "method",
             "method_label",
             "paid_at",
@@ -139,3 +142,12 @@ class InvoicePaymentSerializer(serializers.Serializer):
     method = serializers.ChoiceField(choices=Payment.Method.choices)
     paid_at = serializers.DateTimeField(required=False)
     reference = serializers.CharField(required=False, allow_blank=True, max_length=60)
+    currency = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=8,
+        help_text=_("Devise reçue ; celle de la facture par défaut."),
+    )
+    exchange_rate = serializers.DecimalField(
+        max_digits=16, decimal_places=6, required=False, min_value=Decimal("0.000001")
+    )

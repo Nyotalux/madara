@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Clinique bloquée" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header"><h1>{% translate "L'accès à cette clinique est bloqué" %}</h1></header>
+<section class="card form-narrow">
+    <p>{% blocktranslate with name=current_clinic.name %}L'abonnement de {{ name }} est bloqué. Vos données sont conservées et seront de nouveau accessibles dès le déblocage.{% endblocktranslate %}</p>
+    {% if can_view %}
+        {% if subscription.blocked_reason %}<p><strong>{% translate "Motif :" %}</strong> {{ subscription.blocked_reason }}</p>{% endif %}
+        <p class="muted">{% translate "Contactez l'administrateur de la plateforme pour régulariser la situation." %}</p>
+        <a class="btn btn--primary" href="{% url 'web:clinic-subscription' %}">{% translate "Voir l'abonnement" %}</a>
+    {% else %}
+        <p class="muted">{% translate "Adressez-vous à l'administrateur de votre clinique." %}</p>
+    {% endif %}
+</section>
+{% endblock %}

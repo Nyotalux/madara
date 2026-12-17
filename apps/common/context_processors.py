@@ -5,6 +5,8 @@ from __future__ import annotations
 from django.conf import settings
 
 from apps.notifications.providers import vapid_public_key
+from apps.subscriptions.models import Subscription
+from apps.subscriptions.services import VIEW_ROLES, is_blocked_for, subscription_of
 
 
 def _unread_count(user) -> int:
@@ -21,7 +23,21 @@ def site_context(request):
     clinic = getattr(request, "clinic", None)
     membership = getattr(request, "clinic_membership", None)
 
+    subscription = subscription_of(clinic)
+    sees_subscription = user is not None and (
+        getattr(user, "is_platform_staff", False)
+        or (membership is not None and membership.role in VIEW_ROLES)
+    )
+
     return {
+        "clinic_blocked": is_blocked_for(user, clinic),
+        "subscription_notice": (
+            subscription
+            if subscription is not None
+            and sees_subscription
+            and subscription.state != Subscription.State.ACTIVE
+            else None
+        ),
         "app_name": "Madara",
         "app_version": "1.0.0",
         "current_clinic": clinic,

@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,6 +17,7 @@ from apps.common.middleware import CLINIC_SESSION_KEY
 from apps.common.permissions import HasRole, IsActiveMember
 
 from .models import BlockedSlot, Clinic, Membership, OpeningHour, Specialty
+from .schedule import can_edit_schedule
 from .serializers import (
     BlockedSlotSerializer,
     ClinicSerializer,
@@ -29,6 +31,7 @@ from .serializers import (
 class MeView(ClinicContextMixin, APIView):
     """Profil de l'utilisateur connecté + clinique courante."""
 
+    allow_blocked_clinic = True
     permission_classes = [IsAuthenticated]
 
     @extend_schema(responses=MeSerializer)
@@ -54,6 +57,7 @@ class MeView(ClinicContextMixin, APIView):
 class SwitchClinicView(ClinicContextMixin, APIView):
     """Change la clinique courante (en-tête ``X-Clinic`` au prochain appel)."""
 
+    allow_blocked_clinic = True
     permission_classes = [IsActiveMember]
 
     @extend_schema(
@@ -81,6 +85,7 @@ class SwitchClinicView(ClinicContextMixin, APIView):
 class ClinicViewSet(ClinicContextMixin, viewsets.ReadOnlyModelViewSet):
     """Cliniques accessibles à l'utilisateur connecté."""
 
+    allow_blocked_clinic = True
     serializer_class = ClinicSerializer
     permission_classes = [IsAuthenticated]
 
@@ -105,6 +110,7 @@ class ClinicViewSet(ClinicContextMixin, viewsets.ReadOnlyModelViewSet):
 class MembershipViewSet(ClinicContextMixin, viewsets.ReadOnlyModelViewSet):
     """Rôles de l'utilisateur dans chaque clinique."""
 
+    allow_blocked_clinic = True
     serializer_class = MembershipSerializer
     permission_classes = [IsActiveMember]
 
@@ -140,6 +146,21 @@ class SpecialtyViewSet(ClinicContextMixin, viewsets.ReadOnlyModelViewSet):
         return Specialty.objects.all()
 
 
+def check_schedule_access(request, membership) -> None:
+    """Même règle que l'écran des horaires : les siens, ou l'administration."""
+    clinic = getattr(request, "clinic", None)
+    if (
+        clinic is None
+        or membership.clinic_id != clinic.pk
+        or not can_edit_schedule(
+            user=request.user,
+            own_membership=getattr(request, "clinic_membership", None),
+            membership=membership,
+        )
+    ):
+        raise PermissionDenied(_("Vous ne pouvez modifier que vos propres horaires."))
+
+
 class OpeningHourViewSet(ClinicContextMixin, viewsets.ModelViewSet):
     serializer_class = OpeningHourSerializer
     permission_classes = [IsActiveMember, HasRole.with_roles("DOCTOR", "NURSE", "ADMIN")]
@@ -150,7 +171,19 @@ class OpeningHourViewSet(ClinicContextMixin, viewsets.ModelViewSet):
         return queryset.filter(membership__clinic=clinic) if clinic else queryset.none()
 
     def perform_create(self, serializer):
+        membership = getattr(self.request, "clinic_membership", None)
+        if membership is None:
+            raise PermissionDenied(_("Aucun rôle dans cette clinique."))
+        check_schedule_access(self.request, membership)
+        serializer.save(membership=membership)
+
+    def perform_update(self, serializer):
+        check_schedule_access(self.request, serializer.instance.membership)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        check_schedule_access(self.request, instance.membership)
+        instance.delete()
 
     @extend_schema(summary="Horaires du praticien connecté")
     def list(self, request, *args, **kwargs):
@@ -170,3 +203,18 @@ class BlockedSlotViewSet(ClinicContextMixin, viewsets.ModelViewSet):
         clinic = getattr(self.request, "clinic", None)
         queryset = BlockedSlot.objects.select_related("membership__user")
         return queryset.filter(membership__clinic=clinic) if clinic else queryset.none()
+
+    def perform_create(self, serializer):
+        check_schedule_access(self.request, serializer.validated_data["membership"])
+        serializer.save()
+
+    def perform_update(self, serializer):
+        check_schedule_access(self.request, serializer.instance.membership)
+        target = serializer.validated_data.get("membership")
+        if target is not None:
+            check_schedule_access(self.request, target)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        check_schedule_access(self.request, instance.membership)
+        instance.delete()

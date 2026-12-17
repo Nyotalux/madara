@@ -257,3 +257,28 @@ class TestUser:
         user = UserFactory.create(email="orphelin@example.ma")
         assert user.has_active_membership() is False
         assert user.primary_membership is None
+
+
+def test_clinic_page_is_for_its_members_and_superadmin(
+    client, clinic, other_clinic, doctor, platform_admin
+):
+    from apps.subscriptions.services import block_clinic
+
+    theirs = make_staff(other_clinic, Membership.Role.NURSE)[1]
+    own, other = clinic.get_absolute_url(), other_clinic.get_absolute_url()
+
+    client.force_login(doctor)
+    assert client.get(own).status_code == 200
+    assert client.get(other).status_code == 404
+    staff_page = reverse("web:staff-detail", args=[theirs.pk])
+    assert client.get(staff_page).status_code == 404
+
+    # Membre des deux : la clinique bloquée reste fermée depuis l'autre.
+    Membership.objects.create(user=doctor, clinic=other_clinic, role="DOCTOR")
+    assert client.get(other).status_code == 200
+    block_clinic(other_clinic, reason="Impayé", by=platform_admin)
+    client.post(reverse("web:switch-clinic"), {"clinic": clinic.pk})
+    assert client.get(other).status_code == 404
+
+    client.force_login(platform_admin)
+    assert {client.get(url).status_code for url in (own, other)} == {200}

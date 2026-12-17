@@ -6,6 +6,7 @@
             <th class="num">{% translate "Personnel" %}</th>
             <th class="num">{% translate "Patients" %}</th>
             <th>{% translate "État" %}</th>
+            <th>{% translate "Abonnement" %}</th>
             <th></th>
         </tr>
     </thead>
@@ -22,6 +23,7 @@
                     {% if clinic.is_active %}<span class="badge badge--ok">{% translate "Active" %}</span>
                     {% else %}<span class="badge badge--muted">{% translate "Désactivée" %}</span>{% endif %}
                 </td>
+                <td><a href="{% url 'web:platform-subscription' clinic.pk %}">{% include "subscriptions/_state.html" with subscription=clinic.subscription %}</a></td>
                 <td class="table__actions">
                     {% if clinic.is_active %}
                         <form method="post" action="{% url 'web:platform-clinic-open' clinic.pk %}" class="d-inline">
@@ -32,7 +34,7 @@
                 </td>
             </tr>
         {% empty %}
-            <tr><td colspan="5" class="muted">{% translate "Aucune clinique." %}</td></tr>
+            <tr><td colspan="6" class="muted">{% translate "Aucune clinique." %}</td></tr>
         {% endfor %}
     </tbody>
 </table>

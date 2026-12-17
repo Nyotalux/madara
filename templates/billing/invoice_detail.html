@@ -90,7 +90,8 @@
         {% for payment in invoice.payments.all %}
         <tr>
             <td>{{ payment.paid_at|date:"d/m/Y H:i" }}</td>
-            <td class="num">{{ payment.amount|floatformat:"2g" }} {{ invoice.currency_label }}</td>
+            <td class="num">{{ payment.amount|floatformat:"2g" }} {{ invoice.currency_label }}
+                {% if payment.is_converted %}<div class="muted small">{% translate "reçu" %} {{ payment.received_amount|floatformat:"2g" }} {{ payment.received_label }} · {{ payment.rate_label }}</div>{% endif %}</td>
             <td>{{ payment.get_method_display }}</td>
             <td>{{ payment.reference|default:"—" }}</td>
             {% if can_write %}

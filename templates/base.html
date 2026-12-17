@@ -34,7 +34,7 @@
                 <svg class="icon"><use href="#i-menu"></use></svg>
             </button>
 
-            {% if current_clinic and current_membership.role != 'ACCOUNTANT' %}
+            {% if current_clinic and not clinic_blocked and current_membership.role != 'ACCOUNTANT' %}
                 <form class="topbar__search" method="get" action="{% url 'web:patient-list' %}" role="search">
                     <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
                     <label class="visually-hidden" for="topbar-search">{% translate "Rechercher un patient" %}</label>
@@ -64,7 +64,7 @@
                     <span class="clinic-chip"><svg class="icon" aria-hidden="true"><use href="#i-building"></use></svg>{{ current_clinic.name }}</span>
                 {% endif %}
 
-                {% if current_clinic %}
+                {% if current_clinic and not clinic_blocked %}
                     <a href="{% url 'web:notification-list' %}" class="icon-btn topbar__bell" aria-label="{% translate 'Notifications' %}{% if unread_notifications %} ({{ unread_notifications }}){% endif %}">
                         <svg class="icon"><use href="#i-bell"></use></svg>
                         {% if unread_notifications %}<span class="dot-count">{{ unread_notifications|stringformat:"d" }}</span>{% endif %}
@@ -83,6 +83,7 @@
                     <div class="user-menu__panel">
                         <p class="user-menu__email">{{ user.email }}</p>
                         <a href="{% url 'web:profile' %}" class="user-menu__item"><svg class="icon"><use href="#i-user"></use></svg>{% translate "Mon profil" %}</a>
+                        {% if current_membership.role == 'DOCTOR' or current_membership.role == 'NURSE' %}<a href="{% url 'web:staff-schedule' current_membership.pk %}" class="user-menu__item"><svg class="icon"><use href="#i-calendar"></use></svg>{% translate "Mes horaires" %}</a>{% endif %}
                         <form method="post" action="{% url 'web:logout' %}">
                             {% csrf_token %}
                             <button type="submit" class="user-menu__item"><svg class="icon"><use href="#i-logout"></use></svg>{% translate "Déconnexion" %}</button>
@@ -101,6 +102,7 @@
 {% endif %}
 
         {% include "includes/messages.html" %}
+        {% if user.is_authenticated and subscription_notice and not clinic_blocked and 'platform' not in request.resolver_match.url_name|default:"" and 'clinic-subscription' not in request.resolver_match.url_name|default:"" %}{% include "subscriptions/_notice.html" %}{% endif %}
 
         <main id="contenu" class="{% if user.is_authenticated %}page{% else %}public__body{% endif %}">
             {% block content %}{% endblock %}

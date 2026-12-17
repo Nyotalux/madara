@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load i18n tz %}
+
+{% block title %}{% translate "Horaires" %} — {{ membership.user.full_name }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Horaires et absences" %}</h1>
+        <p class="muted">{{ membership.user.full_name }} · {{ membership.get_role_display }} · {{ current_clinic.name }}</p>
+    </div>
+    <a class="btn btn--ghost" href="{% url 'web:staff-detail' membership.pk %}">{% translate "Voir la fiche" %}</a>
+</header>
+
+{% if not has_hours %}
+    <div class="alert alert--warn">{% translate "Aucun jour travaillé : aucun rendez-vous ne peut être donné." %}</div>
+{% endif %}
+{% if displaced %}
+    <div class="alert alert--warn">
+        <p><strong>{% blocktranslate count counter=displaced|length %}{{ counter }} rendez-vous tombe hors de ces horaires ou pendant une absence :{% plural %}{{ counter }} rendez-vous tombent hors de ces horaires ou pendant une absence :{% endblocktranslate %}</strong></p>
+        <ul>
+            {% for appointment in displaced|slice:":10" %}
+                <li><a href="{% url 'web:appointment-detail' appointment.pk %}">{{ appointment.start_at|timezone:clinic_tz|date:"d/m/Y H:i" }} — {{ appointment.patient.display_name }}</a></li>
+            {% endfor %}
+            {% if displaced|length > 10 %}<li>…</li>{% endif %}
+        </ul>
+    </div>
+{% endif %}
+
+<div class="calendar-layout">
+    <form method="post" class="card" novalidate>
+        {% csrf_token %}
+        <h2>{% translate "Semaine type" %}</h2>
+        {% for label, form in days %}
+            <fieldset class="work-day">
+                <legend class="visually-hidden">{{ label }}</legend>
+                <label class="work-day__name">{{ form.works }} <span>{{ label }}</span></label>
+                <span class="work-day__times">
+                    <label class="visually-hidden" for="{{ form.start_time.id_for_label }}">{% translate "De" %}</label>{{ form.start_time }}
+                    <span class="muted">→</span>
+                    <label class="visually-hidden" for="{{ form.end_time.id_for_label }}">{% translate "À" %}</label>{{ form.end_time }}
+                </span>
+                <span class="work-day__off muted">{% translate "Ne travaille pas" %}</span>
+                {% for error in form.non_field_errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+                {% for error in form.start_time.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+                {% for error in form.end_time.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+            </fieldset>
+        {% endfor %}
+        {% include "includes/field.html" with field=duration_form.duration %}
+        <button type="submit" class="btn btn--primary">{% translate "Enregistrer les horaires" %}</button>
+    </form>
+
+    <section class="card">
+        <h2>{% translate "Absences" %}</h2>
+        {% for slot in absences %}
+            <div class="day-note">
+                <p><strong>{{ slot.label }}</strong></p>
+                <div class="day-note__meta">
+                    <span class="muted small">{{ slot.reason|default:"—" }}</span>
+                    <form method="post" action="{% url 'web:staff-absence-delete' membership.pk slot.pk %}">{% csrf_token %}<button type="submit" class="btn btn--ghost btn--sm">{% translate "Retirer" %}</button></form>
+                </div>
+            </div>
+        {% empty %}
+            <p class="muted">{% translate "Aucune absence à venir." %}</p>
+        {% endfor %}
+        <form method="post" action="{% url 'web:staff-absence-add' membership.pk %}" novalidate>
+            {% csrf_token %}
+            {% for error in absence_form.non_field_errors %}<div class="alert alert--error">{{ error }}</div>{% endfor %}
+            <div class="form-grid form-grid--3">
+                {% for field in absence_form %}{% include "includes/field.html" %}{% endfor %}
+            </div>
+            <p class="muted small">{% translate "Sans heure, la journée entière est bloquée." %}</p>
+            <button type="submit" class="btn">{% translate "Ajouter l'absence" %}</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

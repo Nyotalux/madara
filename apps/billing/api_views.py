@@ -144,6 +144,8 @@ class InvoiceViewSet(ClinicContextMixin, ModelViewSet):
                 invoice,
                 amount=data["amount"],
                 method=data["method"],
+                currency=data.get("currency") or "",
+                exchange_rate=data.get("exchange_rate"),
                 paid_at=data.get("paid_at"),
                 reference=data.get("reference") or "",
                 user=request.user,

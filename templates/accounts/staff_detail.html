@@ -37,15 +37,19 @@
     </article>
 </section>
 
+{% if is_practitioner %}
 <section class="card">
-    <h2>{% translate "Horaires d'ouverture" %}</h2>
+    <div class="card__header">
+        <h2>{% translate "Horaires" %}</h2>
+        {% if can_edit_schedule %}<a class="btn btn--sm" href="{% url 'web:staff-schedule' membership.pk %}">{% translate "Horaires et absences" %}</a>{% endif %}
+    </div>
     {% if opening_hours %}
         <ul class="list list--dense">
             {% for hour in opening_hours %}
                 <li class="list__item">
                     <span>{{ hour.get_weekday_display }}</span>
                     {% if hour.is_closed %}
-                        <span class="muted">{% translate "Fermé" %}</span>
+                        <span class="muted">{% translate "Ne travaille pas" %}</span>
                     {% else %}
                         <span>{{ hour.start_time|time:"H:i" }} – {{ hour.end_time|time:"H:i" }}</span>
                     {% endif %}
@@ -53,23 +57,21 @@
             {% endfor %}
         </ul>
     {% else %}
-        <p class="empty">{% translate "Aucun horaire défini." %}</p>
+        <p class="empty">{% translate "Aucun horaire défini : aucun rendez-vous ne peut lui être donné." %}</p>
     {% endif %}
 </section>
 
 <section class="card">
-    <h2>{% translate "Indisponibilités" %}</h2>
-    {% if blocked_slots %}
+    <h2>{% translate "Absences à venir" %}</h2>
+    {% if absences %}
         <ul class="list list--dense">
-            {% for slot in blocked_slots %}
-                <li class="list__item">
-                    <span>{{ slot.start_at|date:"d/m/Y H:i" }} – {{ slot.end_at|date:"H:i" }}</span>
-                    <span class="muted">{{ slot.reason|default:"—" }}</span>
-                </li>
+            {% for slot in absences %}
+                <li class="list__item"><span>{{ slot.label }}</span><span class="muted">{{ slot.reason|default:"—" }}</span></li>
             {% endfor %}
         </ul>
     {% else %}
-        <p class="empty">{% translate "Aucune indisponibilité à venir." %}</p>
+        <p class="empty">{% translate "Aucune absence à venir." %}</p>
     {% endif %}
 </section>
+{% endif %}
 {% endblock %}

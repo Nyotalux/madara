@@ -14,11 +14,14 @@ Les deux chemins appellent ``resolve_clinic`` ; l'API passe par
 from __future__ import annotations
 
 from django.http import Http404
+from django.utils.translation import gettext_lazy as _
+from rest_framework.exceptions import PermissionDenied
 
 from .context import current_clinic, current_user
 
 CLINIC_HEADER = "HTTP_X_CLINIC"
 CLINIC_SESSION_KEY = "madara_clinic_id"
+BLOCKED_MESSAGE = _("L'abonnement de cette clinique est bloqué.")
 NO_ACCESS_MESSAGE = "Aucune clinique accessible avec cet identifiant."
 
 
@@ -101,11 +104,18 @@ class ClinicContextMixin:
     """
 
     _clinic_tokens = None
+    #: À ``True`` pour les vues utiles même si la clinique est bloquée.
+    allow_blocked_clinic = False
 
     def initial(self, request, *args, **kwargs):
         # ``request.user`` déclenche l'authentification DRF (JWT).
         self._clinic_tokens = enter_context(request, request.user)
         super().initial(request, *args, **kwargs)
+        if not self.allow_blocked_clinic:
+            from apps.subscriptions.services import is_blocked_for
+
+            if is_blocked_for(request.user, request.clinic):
+                raise PermissionDenied(BLOCKED_MESSAGE, code="clinic_blocked")
 
     def dispatch(self, request, *args, **kwargs):
         try:

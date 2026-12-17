@@ -1,0 +1,34 @@
+{% load i18n %}
+{% if payments %}
+<table class="table">
+    <thead>
+        <tr>
+            <th>{% translate "Reçu" %}</th>
+            <th>{% translate "Payé le" %}</th>
+            <th>{% translate "Période" %}</th>
+            <th class="num">{% translate "Montant" %}</th>
+            <th>{% translate "Moyen" %}</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for payment in payments %}
+            <tr{% if payment.cancelled_at %} class="is-archived"{% endif %}>
+                <td class="mono">{{ payment.number }}{% if payment.cancelled_at %}<div><span class="badge badge--muted">{% translate "Annulé" %}</span></div>{% endif %}</td>
+                <td>{{ payment.paid_on|date:"d/m/Y" }}</td>
+                <td>{{ payment.starts_on|date:"d/m/Y" }} → {{ payment.ends_on|date:"d/m/Y" }}{% if payment.plan_name %}<div class="muted small">{{ payment.plan_name }}</div>{% endif %}</td>
+                <td class="num">{{ payment.amount|floatformat:"2g" }} {{ payment.currency_label }}</td>
+                <td>{{ payment.get_method_display }}{% if payment.reference %}<div class="muted small">{{ payment.reference }}</div>{% endif %}</td>
+                <td class="table__actions">
+                    {% if not payment.cancelled_at %}<a class="btn btn--secondary btn--sm" href="{% url 'web:clinic-subscription-receipt' payment.pk %}" target="_blank" rel="noopener">{% translate "Reçu" %}</a>{% endif %}
+                    {% if last_payment and payment.pk == last_payment.pk %}
+                        <form method="post" action="{% url 'web:platform-subscription-pay-cancel' clinic.pk payment.pk %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn--ghost btn--sm">{% translate "Annuler" %}</button></form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty empty--block">{% translate "Aucun paiement enregistré." %}</p>
+{% endif %}

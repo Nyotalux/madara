@@ -1,0 +1,9 @@
+{% load i18n %}
+{% with sub=subscription_notice %}
+<div class="alert {% if sub.state == 'ENDING' %}alert--warn{% else %}alert--error{% endif %} subscription-notice">
+    {% if sub.state == "BLOCKED" %}{% translate "Cette clinique est bloquée : son personnel n'y a plus accès." %}
+    {% elif sub.state == "EXPIRED" %}{% blocktranslate with date=sub.ends_on|date:"d/m/Y" %}L'abonnement de la clinique est échu depuis le {{ date }}.{% endblocktranslate %}
+    {% else %}{% blocktranslate with date=sub.ends_on|date:"d/m/Y" %}L'abonnement de la clinique se termine le {{ date }}.{% endblocktranslate %}{% endif %}
+    <a href="{% if user.is_platform_staff %}{% url 'web:platform-subscription' sub.clinic_id %}{% else %}{% url 'web:clinic-subscription' %}{% endif %}">{% translate "Voir l'abonnement" %}</a>
+</div>
+{% endwith %}

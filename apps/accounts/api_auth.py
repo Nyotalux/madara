@@ -58,6 +58,7 @@ class RefreshTokenView(TokenRefreshView):
 class LogoutView(ClinicContextMixin, APIView):
     """Invalide la session applicative côté client (déconnexion)."""
 
+    allow_blocked_clinic = True
     permission_classes = [AllowAny]
 
     @extend_schema(

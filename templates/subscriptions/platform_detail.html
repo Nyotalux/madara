@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Abonnement" %} — {{ clinic.name }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{{ clinic.name }}</h1>
+        <p class="muted">{% include "subscriptions/_state.html" %}
+            {% if subscription.ends_on %}· {% translate "valable jusqu'au" %} {{ subscription.ends_on|date:"d/m/Y" }}{% elif subscription %}· {% translate "sans échéance" %}{% endif %}</p>
+    </div>
+    <div class="page__actions">
+        <a class="btn btn--ghost" href="{% url 'web:platform-clinic-edit' clinic.pk %}">{% translate "Fiche de la clinique" %}</a>
+        <a class="btn btn--ghost" href="{% url 'web:platform-subscriptions' %}">{% translate "Tous les abonnements" %}</a>
+    </div>
+</header>
+
+<div class="calendar-layout">
+    <div class="calendar-side">
+        <form method="post" action="{% url 'web:platform-subscription-pay' clinic.pk %}" class="card" novalidate>
+            {% csrf_token %}
+            <h2>{% translate "Enregistrer un paiement" %}</h2>
+            <div class="form-grid form-grid--3">
+                {% for field in payment_form %}{% include "includes/field.html" %}{% endfor %}
+            </div>
+            <button type="submit" class="btn btn--primary">{% translate "Enregistrer le paiement" %}</button>
+        </form>
+        <section>
+            <h2>{% translate "Paiements" %}</h2>
+            {% include "subscriptions/_payments.html" %}
+        </section>
+    </div>
+    <div class="calendar-side">
+        <form method="post" class="card" novalidate>
+            {% csrf_token %}
+            <h2>{% translate "Formule et échéance" %}</h2>
+            {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+            <button type="submit" class="btn">{% translate "Enregistrer" %}</button>
+        </form>
+
+        <section class="card">
+            <h2>{% translate "Accès de la clinique" %}</h2>
+            {% if subscription.is_blocked %}
+                <p>{% blocktranslate with date=subscription.blocked_at|date:"d/m/Y H:i" reason=subscription.blocked_reason %}Bloquée depuis le {{ date }} : {{ reason }}{% endblocktranslate %}</p>
+                <form method="post" action="{% url 'web:platform-subscription-unblock' clinic.pk %}">{% csrf_token %}<button type="submit" class="btn btn--primary">{% translate "Débloquer la clinique" %}</button></form>
+            {% else %}
+                <p class="muted small">{% translate "Le blocage ferme tout de suite le site et l'application mobile à tout le personnel, dossiers des patients compris. Rien n'est effacé." %}</p>
+                <form method="post" action="{% url 'web:platform-subscription-block' clinic.pk %}" novalidate>
+                    {% csrf_token %}
+                    {% include "includes/field.html" with field=block_form.reason %}
+                    <button type="submit" class="btn btn--danger">{% translate "Bloquer la clinique" %}</button>
+                </form>
+            {% endif %}
+        </section>
+    </div>
+</div>
+
+{% if history %}
+    <h2 class="section-title">{% translate "Historique" %}</h2>
+    <section class="card">
+        <ul class="list list--dense">
+            {% for entry in history %}<li class="list__item"><span>{{ entry.change_message }}</span><span class="muted small">{{ entry.action_time|date:"d/m/Y H:i" }} · {{ entry.user.full_name }}</span></li>{% endfor %}
+        </ul>
+    </section>
+{% endif %}
+{% endblock %}

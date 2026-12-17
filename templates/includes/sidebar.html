@@ -23,16 +23,25 @@
             <a href="{% url 'web:platform-clinics' %}" class="nav-link{% if 'platform-clinic' in name %} is-active{% endif %}" title="{% translate 'Cliniques' %}">
                 <svg class="icon"><use href="#i-building"></use></svg><span>{% translate "Cliniques" %}</span>
             </a>
+            <a href="{% url 'web:platform-subscriptions' %}" class="nav-link{% if 'platform-subscription' in name or 'platform-plan' in name %} is-active{% endif %}" title="{% translate 'Abonnements' %}">
+                <svg class="icon"><use href="#i-wallet"></use></svg><span>{% translate "Abonnements" %}</span>
+            </a>
         {% endif %}
 
-        {% if current_clinic %}
+        {% if clinic_blocked %}{% if role == 'ADMIN' or role == 'DOCTOR' %}
+            <a href="{% url 'web:clinic-subscription' %}" class="nav-link{% if 'clinic-subscription' in name %} is-active{% endif %}" title="{% translate 'Abonnement' %}">
+                <svg class="icon"><use href="#i-receipt"></use></svg><span>{% translate "Abonnement" %}</span>
+            </a>
+        {% endif %}{% endif %}
+
+        {% if current_clinic and not clinic_blocked %}
         {% if user.is_platform_staff %}<p class="nav-section">{{ current_clinic.name }}</p>{% endif %}
         <a href="{% url 'web:dashboard' %}" class="nav-link{% if name == 'dashboard' %} is-active{% endif %}" title="{% translate 'Tableau de bord' %}">
             <svg class="icon"><use href="#i-dashboard"></use></svg><span>{% translate "Tableau de bord" %}</span>
         </a>
         {% endif %}
 
-        {% if current_clinic %}
+        {% if current_clinic and not clinic_blocked %}
             {% if role != 'ACCOUNTANT' %}
                 <p class="nav-section">{% translate "Soins" %}</p>
                 <a href="{% url 'web:patient-list' %}" class="nav-link{% if 'patient' in name or 'medical' in name %} is-active{% endif %}" title="{% translate 'Patients' %}">
@@ -73,6 +82,12 @@
             {% if role == 'ADMIN' or role == 'ACCOUNTANT' or user.is_platform_staff %}
                 <a href="{% url 'web:payroll-home' %}" class="nav-link{% if 'payroll' in name or 'payslip' in name or 'bonus' in name or 'period' in name %} is-active{% endif %}" title="{% translate 'Salaires' %}">
                     <svg class="icon"><use href="#i-wallet"></use></svg><span>{% translate "Salaires" %}</span>
+                </a>
+            {% endif %}
+
+            {% if role == 'ADMIN' or role == 'DOCTOR' %}
+                <a href="{% url 'web:clinic-subscription' %}" class="nav-link{% if 'clinic-subscription' in name %} is-active{% endif %}" title="{% translate 'Abonnement' %}">
+                    <svg class="icon"><use href="#i-receipt"></use></svg><span>{% translate "Abonnement" %}</span>
                 </a>
             {% endif %}
 

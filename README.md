@@ -205,6 +205,23 @@ réinitialisation des mots de passe. Les mots de passe sont générés, affiché
 seule fois et à changer à la première connexion ; chaque action est journalisée.
 Les règles vivent dans `apps/accounts/services.py`.
 
+### Abonnements des cliniques
+
+« Abonnements » (superadmin) liste les cliniques par état et gère les formules
+(prix, devise, durée). La page d'une clinique sert à choisir sa formule et son
+échéance, enregistrer ou annuler un paiement reçu, bloquer et débloquer. Les
+paiements sont saisis à la main : l'application n'en prélève aucun.
+
+- **Échéance dépassée** : l'administrateur et les médecins voient un avertissement,
+  l'accès reste ouvert. Une clinique sans abonnement garde aussi son accès.
+- **Clinique bloquée** : le site et l'API se ferment pour son personnel (403), sauf
+  le profil, le changement de clinique et, pour l'administrateur et les médecins,
+  la page « Abonnement ». Rien n'est effacé et le superadmin entre toujours. Les
+  patients reçoivent encore leurs rappels de rendez-vous ; les relances d'impayés et
+  l'agenda envoyé au personnel s'arrêtent.
+- **Nouvelle clinique** : le formulaire crée aussi son abonnement et, si besoin, son
+  premier administrateur avec un mot de passe temporaire.
+
 ### Facturer une consultation et des médicaments
 
 `bill_consultation` (`apps/billing/services.py`) réunit tarif de consultation, actes,
@@ -224,6 +241,16 @@ congolais ou en euros. Le taux, lu « 1 $ = 2800 FC », est figé sur la facture
 lignes et règlements sont dans sa devise. Pour additionner des factures, utiliser
 `total_base`, `amount_due_base` et `collected_total`. Règles de conversion :
 `apps/common/currencies.py`.
+
+Un règlement peut être reçu dans une autre devise que la facture : `amount` est la
+part imputée, dans la devise de la facture ; `received_amount` et `received_currency`
+gardent la somme remise (`add_payment`, `credited_amount`).
+
+### Horaires et absences des soignants
+
+`/personnel/<id>/horaires/` : semaine type, durée de consultation et absences. Chaque
+soignant gère les siens, l'administration ceux de toute la clinique, sur le site comme
+dans l'API (`apps/accounts/schedule.py`).
 
 ### Laboratoire et imagerie
 

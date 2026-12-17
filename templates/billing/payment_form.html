@@ -14,10 +14,13 @@
 
 <form method="post" class="card form-narrow">
     {% csrf_token %}
+    {% for error in form.non_field_errors %}<div class="alert alert--error">{{ error }}</div>{% endfor %}
     <div class="filters-grid">
+        {% include "billing/_currency.html" %}
         <p class="field">
-            <label for="{{ form.amount.id_for_label }}">{{ form.amount.label }} ({{ invoice.currency_label }})</label>
+            <label for="{{ form.amount.id_for_label }}">{{ form.amount.label }} (<span data-currency-symbol>{{ invoice.currency_label }}</span>)</label>
             {{ form.amount }}
+            <span class="muted small" data-credited role="status"></span>
             {% if form.amount.errors %}<span class="error">{{ form.amount.errors.0 }}</span>{% endif %}
         </p>
         <p class="field">
@@ -38,4 +41,25 @@
         <a class="btn btn--ghost" href="{% url 'web:invoice-detail' invoice.pk %}">{% translate "Annuler" %}</a>
     </div>
 </form>
+<script>
+(function () {
+    var due = {{ invoice.amount_due|floatformat:"2u" }};
+    var symbol = "{{ invoice.currency_label|escapejs }}";
+    var amount = document.getElementById("{{ form.amount.id_for_label }}");
+    var credited = document.querySelector("[data-credited]");
+    // Le solde est proposé tant que la personne n'a pas saisi un autre montant.
+    var untouched = {{ form.is_bound|yesno:"false,true" }};
+
+    function showCredited() {
+        var value = window.priceToBase(amount.value);
+        credited.textContent = value ? "= " + value + " " + symbol + " sur la facture" : "";
+    }
+    amount.addEventListener("input", function () { untouched = false; showCredited(); });
+    document.addEventListener("currency:change", function () {
+        if (untouched) { amount.value = window.convertPrice(due, true); }
+        showCredited();
+    });
+    showCredited();
+})();
+</script>
 {% endblock %}

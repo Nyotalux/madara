@@ -615,6 +615,9 @@ legend {
 .alert--warn { border-color: var(--warn-border); background: var(--warn-bg); color: #93370d; }
 .alert--error { border-color: var(--danger-border); background: var(--danger-bg); color: var(--danger); }
 
+/* Avis d'abonnement, aligné sur le contenu de la page. */
+.subscription-notice { max-width: calc(1320px - 3.5rem); width: calc(100% - 3.5rem); margin: 1rem auto 0; }
+.section-title { margin-top: 1.25rem; }
 .flash-messages {
     list-style: none; width: 100%; max-width: 1320px;
     margin: 1rem auto 0; padding: 0 1.75rem;
@@ -928,6 +931,7 @@ a.watch:hover { color: var(--primary-hover); text-decoration: none; }
     .clinic-switch select { max-width: 110px; }
     .clinic-chip { display: none; }
     .page { padding: 1rem 1rem 2.5rem; }
+    .subscription-notice { width: calc(100% - 2rem); }
     .grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
     .card--stat { padding: .85rem 1rem; }
     .topbar__search input { padding-right: .5rem; }
@@ -1035,3 +1039,14 @@ a.watch:hover { color: var(--primary-hover); text-decoration: none; }
     .calendar__day { height: 54px; padding: .3rem; }
     .calendar__day .calendar__note { top: .3rem; right: .3rem; }
 }
+
+/* Horaires d'un soignant */
+.work-day { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; min-height: 3.4rem; margin: 0; padding: .35rem 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+.work-day__name { display: flex; align-items: center; gap: .6rem; width: 9rem; margin: 0; font-weight: 600; cursor: pointer; }
+.work-day__times { display: flex; align-items: center; gap: .5rem; }
+.work-day__times .form-control { width: 8rem; }
+.work-day__off { display: none; }
+.work-day:has(input[type="checkbox"]:not(:checked)) .work-day__times { display: none; }
+.work-day:has(input[type="checkbox"]:not(:checked)) .work-day__off { display: inline; }
+.work-day .field__error { width: 100%; margin: 0; }
+.work-day + .field { margin-top: 1rem; }

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Formules" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Formules d'abonnement" %}</h1>
+        <p class="muted">{% translate "Un changement de prix ne modifie pas les paiements déjà enregistrés." %}</p>
+    </div>
+    <div class="page__actions">
+        <a class="btn btn--ghost" href="{% url 'web:platform-subscriptions' %}">{% translate "Abonnements" %}</a>
+        <a class="btn btn--primary" href="{% url 'web:platform-plan-create' %}">{% translate "Nouvelle formule" %}</a>
+    </div>
+</header>
+{% if plans %}
+<table class="table">
+    <thead><tr><th>{% translate "Formule" %}</th><th class="num">{% translate "Prix" %}</th><th>{% translate "Durée" %}</th><th>{% translate "État" %}</th></tr></thead>
+    <tbody>
+        {% for plan in plans %}
+            <tr{% if not plan.is_active %} class="is-archived"{% endif %}>
+                <td><a href="{% url 'web:platform-plan-edit' plan.pk %}">{{ plan.name }}</a><div class="muted small">{{ plan.description }}</div></td>
+                <td class="num">{{ plan.price|floatformat:"2g" }} {{ plan.currency_label }}</td>
+                <td>{{ plan.months }} {% translate "mois" %}</td>
+                <td>{% if plan.is_active %}<span class="badge badge--ok">{% translate "Proposée" %}</span>{% else %}<span class="badge badge--muted">{% translate "Retirée" %}</span>{% endif %}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty empty--block">{% translate "Aucune formule : créez la première." %}</p>
+{% endif %}
+{% endblock %}

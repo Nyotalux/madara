@@ -16,14 +16,23 @@
     var field = document.querySelector("[data-rate-field]");
     var help = document.querySelector("[data-rate-help]");
 
-    // Tarif de la clinique converti dans la devise choisie ; "" sans taux valable.
-    window.convertPrice = function (price) {
-        var info = data[currency.value];
-        if (info.base) { return price; }
-        var value = parseFloat(rate.value.replace(/\s/g, "").replace(",", "."));
+    function number(text) { return parseFloat(String(text).replace(/\s/g, "").replace(",", ".")); }
+    function format(value) { return value.toFixed(2).replace(".", ","); }
+
+    // Tarif converti dans la devise choisie ; "" sans taux valable.
+    // ``roundUp`` : somme à remettre pour solder, au centime supérieur.
+    window.convertPrice = function (price, roundUp) {
+        var info = data[currency.value], value = number(rate.value);
+        if (info.base) { return format(number(price)); }
         if (!(value > 0)) { return ""; }
         var converted = info.strong ? price / value : price * value;
-        return converted.toFixed(2).replace(".", ",");
+        return format(roundUp ? Math.ceil(converted * 100 - 1e-6) / 100 : converted);
+    };
+    // L'inverse ; "" si la devise choisie est déjà celle de départ.
+    window.priceToBase = function (text) {
+        var info = data[currency.value], value = number(rate.value), price = number(text);
+        if (info.base || !(value > 0) || !(price > 0)) { return ""; }
+        return format(info.strong ? price * value : price / value);
     };
     function notify() { document.dispatchEvent(new Event("currency:change")); }
     function refresh() {

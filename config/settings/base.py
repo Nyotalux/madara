@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     # --- Applications du projet
     "apps.common",
     "apps.accounts",
+    "apps.subscriptions",
     "apps.patients",
     "apps.appointments",
     "apps.consultations",
@@ -85,6 +86,8 @@ MIDDLEWARE = [
     "apps.common.middleware.CurrentClinicMiddleware",
     # Mot de passe temporaire : impose d'en choisir un avant tout autre écran.
     "apps.accounts.middleware.TemporaryPasswordMiddleware",
+    # Clinique bloquée par le superadmin : son personnel n'y travaille plus.
+    "apps.subscriptions.middleware.BlockedClinicMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
 ]
 

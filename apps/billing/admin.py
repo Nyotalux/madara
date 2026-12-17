@@ -23,7 +23,13 @@ class InvoiceLineInline(admin.TabularInline):
 class PaymentInline(admin.TabularInline):
     model = Payment
     extra = 0
-    readonly_fields = ("created_at", "created_by")
+    readonly_fields = (
+        "received_currency",
+        "received_amount",
+        "exchange_rate",
+        "created_at",
+        "created_by",
+    )
     verbose_name = _("règlement")
     verbose_name_plural = _("règlements")
 
@@ -83,7 +89,8 @@ class PaymentAdmin(admin.ModelAdmin):
         "reference",
         "clinic",
     )
-    list_filter = ("method", "clinic", "paid_at")
+    list_filter = ("method", "received_currency", "clinic", "paid_at")
+    readonly_fields = ("received_currency", "received_amount", "exchange_rate")
     search_fields = ("reference", "invoice__reference", "invoice__patient__last_name")
     raw_id_fields = ("invoice",)
     date_hierarchy = "paid_at"

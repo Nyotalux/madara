@@ -33,8 +33,6 @@ PHONE_VALIDATOR = RegexValidator(
     _("Numéro de téléphone invalide : chiffres, espaces, +, - uniquement."),
 )
 
-TIME_VALIDATOR = RegexValidator(r"^([01]\d|2[0-3]):[0-5]\d$", _("Heure invalide."))
-
 
 # ---------------------------------------------------------------------------
 # Clinique
@@ -480,8 +478,8 @@ class OpeningHour(models.Model):
             (6, _("Dimanche")),
         ],
     )
-    start_time = models.TimeField(_("de"), validators=[TIME_VALIDATOR])
-    end_time = models.TimeField(_("à"), validators=[TIME_VALIDATOR])
+    start_time = models.TimeField(_("de"))
+    end_time = models.TimeField(_("à"))
     is_closed = models.BooleanField(_("fermé"), default=False)
 
     class Meta:

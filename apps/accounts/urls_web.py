@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import platform_views, views
+from . import platform_views, schedule_views, views
 
 urlpatterns = [
     path("connexion/", views.MadaraLoginView.as_view(), name="login"),
@@ -17,6 +17,21 @@ urlpatterns = [
     path("personnel/nouveau/", views.staff_create, name="staff-create"),
     path("personnel/<int:pk>/", views.staff_detail, name="staff-detail"),
     path("personnel/<int:pk>/modifier/", views.staff_edit, name="staff-edit"),
+    path(
+        "personnel/<int:pk>/horaires/",
+        schedule_views.staff_schedule,
+        name="staff-schedule",
+    ),
+    path(
+        "personnel/<int:pk>/absences/",
+        schedule_views.absence_add,
+        name="staff-absence-add",
+    ),
+    path(
+        "personnel/<int:pk>/absences/<int:slot_pk>/retirer/",
+        schedule_views.absence_delete,
+        name="staff-absence-delete",
+    ),
     # --- Espace superadmin
     path("plateforme/", platform_views.platform_home, name="platform-home"),
     path("plateforme/comptes/", platform_views.user_list, name="platform-users"),
@@ -53,7 +68,7 @@ urlpatterns = [
     path("plateforme/cliniques/", platform_views.clinic_list, name="platform-clinics"),
     path(
         "plateforme/cliniques/nouveau/",
-        platform_views.clinic_edit,
+        platform_views.clinic_create,
         name="platform-clinic-create",
     ),
     path(

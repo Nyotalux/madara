@@ -317,17 +317,19 @@ def invoice_payment(request, pk: int):
                 invoice,
                 amount=form.cleaned_data["amount"],
                 method=form.cleaned_data["method"],
+                currency=form.cleaned_data["currency"],
+                exchange_rate=form.cleaned_data["exchange_rate"],
                 paid_at=form.cleaned_data.get("paid_at"),
                 reference=form.cleaned_data.get("reference") or "",
                 user=request.user,
             )
         except ValidationError as error:
-            messages.error(request, _format_error(error))
+            form.add_error(None, _format_error(error))
         else:
             messages.success(
                 request,
                 _("Règlement de %(montant)s enregistré.")
-                % {"montant": f"{payment.amount:.2f} {invoice.currency_label}"},
+                % {"montant": f"{payment.received_amount:.2f} {payment.received_label}"},
             )
             return redirect("web:invoice-detail", pk=invoice.pk)
     return render(

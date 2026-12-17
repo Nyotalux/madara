@@ -9,14 +9,29 @@
         <h1>{% if clinic %}{{ clinic.name }}{% else %}{% translate "Nouvelle clinique" %}{% endif %}</h1>
         <p class="muted">{% translate "Le nom, l'adresse, le téléphone et le logo figurent en tête des ordonnances." %}</p>
     </div>
+    {% if clinic %}<a class="btn btn--ghost" href="{% url 'web:platform-subscription' clinic.pk %}">{% translate "Abonnement" %}</a>{% endif %}
 </header>
 <form method="post" enctype="multipart/form-data" class="form-card" novalidate>
     {% csrf_token %}
-    <div class="form-grid">
-        {% for field in form %}{% include "includes/field.html" %}{% endfor %}
-    </div>
+    {% for title, fields in form.sections %}
+        <fieldset>
+            <legend>{{ title }}</legend>
+            <div class="form-grid">{% for field in fields %}{% include "includes/field.html" %}{% endfor %}</div>
+        </fieldset>
+    {% endfor %}
+    {% if setup %}
+        <fieldset>
+            <legend>{% translate "Abonnement" %}</legend>
+            <div class="form-grid">{% for field in setup.subscription_fields %}{% include "includes/field.html" %}{% endfor %}</div>
+        </fieldset>
+        <fieldset>
+            <legend>{% translate "Premier administrateur (facultatif)" %}</legend>
+            <p class="muted small">{% translate "Son compte est créé avec un mot de passe temporaire, affiché une seule fois." %}</p>
+            <div class="form-grid">{% for field in setup.admin_fields %}{% include "includes/field.html" %}{% endfor %}</div>
+        </fieldset>
+    {% endif %}
     <div class="form-actions">
-        <button type="submit" class="btn btn--primary">{% translate "Enregistrer" %}</button>
+        <button type="submit" class="btn btn--primary">{% if clinic %}{% translate "Enregistrer" %}{% else %}{% translate "Créer la clinique" %}{% endif %}</button>
         <a class="btn btn--ghost" href="{% url 'web:platform-clinics' %}">{% translate "Annuler" %}</a>
     </div>
 </form>

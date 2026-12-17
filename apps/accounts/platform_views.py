@@ -15,6 +15,8 @@ from django.views.decorators.http import require_POST
 from apps.common.clinic import CLINIC_SESSION_KEY
 from apps.common.decorators import require_platform_staff
 from apps.common.pagination import paginate
+from apps.subscriptions.forms import ClinicSetupForm
+from apps.subscriptions.services import configure
 
 from . import services
 from .models import Clinic, Membership, User
@@ -41,16 +43,20 @@ def _orphans():
 
 
 def _clinics():
-    return Clinic.objects.annotate(
-        staff_total=Count(
-            "memberships", filter=Q(memberships__is_active=True), distinct=True
-        ),
-        patient_total=Count(
-            "patients_patient_rel",
-            filter=Q(patients_patient_rel__is_active=True),
-            distinct=True,
-        ),
-    ).order_by("-is_active", "name")
+    return (
+        Clinic.objects.select_related("subscription")
+        .annotate(
+            staff_total=Count(
+                "memberships", filter=Q(memberships__is_active=True), distinct=True
+            ),
+            patient_total=Count(
+                "patients_patient_rel",
+                filter=Q(patients_patient_rel__is_active=True),
+                distinct=True,
+            ),
+        )
+        .order_by("-is_active", "name")
+    )
 
 
 @login_required
@@ -281,9 +287,44 @@ def clinic_list(request):
 
 @login_required
 @require_platform_staff
-def clinic_edit(request, pk: int | None = None):
-    """Création (sans ``pk``) ou modification d'une clinique."""
-    clinic = get_object_or_404(Clinic, pk=pk) if pk else None
+@never_cache
+def clinic_create(request):
+    """Nouvelle clinique, avec son abonnement et son premier administrateur."""
+    form = ClinicForm(request.POST or None, request.FILES or None)
+    setup = ClinicSetupForm(request.POST or None)
+    if request.method == "POST" and all([form.is_valid(), setup.is_valid()]):
+        account = setup.admin_account()
+        with transaction.atomic():
+            clinic = form.save()
+            configure(
+                clinic,
+                plan=setup.cleaned_data["plan"],
+                ends_on=setup.cleaned_data["ends_on"],
+                by=request.user,
+            )
+            if account:
+                user, password = services.create_account(by=request.user, **account)
+                services.save_membership(
+                    by=request.user,
+                    user=user,
+                    clinic=clinic,
+                    role=Membership.Role.ADMIN,
+                )
+        messages.success(request, _("Clinique créée : %(name)s.") % {"name": clinic.name})
+        if account:
+            return _show_password(request, user, password, created=True)
+        return redirect("web:platform-subscription", pk=clinic.pk)
+    return render(
+        request,
+        "platform/clinic_form.html",
+        {"form": form, "setup": setup, "clinic": None},
+    )
+
+
+@login_required
+@require_platform_staff
+def clinic_edit(request, pk: int):
+    clinic = get_object_or_404(Clinic, pk=pk)
     form = ClinicForm(request.POST or None, request.FILES or None, instance=clinic)
     if request.method == "POST" and form.is_valid():
         saved = form.save()

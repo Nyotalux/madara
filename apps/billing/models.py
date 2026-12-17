@@ -11,7 +11,8 @@ règlements — voir ``apps.billing.services`` pour les règles :
   possible uniquement sans aucun règlement ;
 - un règlement ne peut pas dépasser le reste à payer ;
 - ``due_at`` (échéance) alimente la liste des impayés et les relances ;
-- lignes et règlements sont dans la devise de la facture. Le taux est figé sur
+- lignes et règlements sont dans la devise de la facture ; un règlement garde
+  aussi la somme réellement reçue si elle était dans une autre devise. Le taux est figé sur
   chaque facture ; ``total_base`` et ``amount_due_base`` donnent la valeur dans
   la devise de la clinique, seule à pouvoir être additionnée.
 """
@@ -342,7 +343,24 @@ class Payment(BaseModel):
         on_delete=models.CASCADE,
         related_name="payments",
     )
-    amount = models.DecimalField(_("montant"), max_digits=14, decimal_places=2)
+    amount = models.DecimalField(
+        _("montant"),
+        max_digits=14,
+        decimal_places=2,
+        help_text=_("Imputé sur la facture, dans la devise de celle-ci."),
+    )
+    received_currency = models.CharField(_("devise reçue"), max_length=8, blank=True)
+    received_amount = models.DecimalField(
+        _("montant reçu"), max_digits=14, decimal_places=2, null=True, blank=True
+    )
+    exchange_rate = models.DecimalField(
+        _("taux de change"),
+        max_digits=16,
+        decimal_places=6,
+        default=Decimal("1"),
+        validators=[MinValueValidator(Decimal("0.000001"))],
+        help_text=_("Entre la devise reçue et celle de la facture."),
+    )
     method = models.CharField(
         _("moyen de paiement"), max_length=12, choices=Method.choices
     )
@@ -361,6 +379,27 @@ class Payment(BaseModel):
 
     def __str__(self):
         return f"{self.invoice.reference} — {self.amount} ({self.get_method_display()})"
+
+    def save(self, *args, **kwargs):
+        if not self.received_currency:
+            self.received_currency = self.invoice.currency
+        if self.received_amount is None:
+            self.received_amount = self.amount
+        super().save(*args, **kwargs)
+
+    @property
+    def is_converted(self) -> bool:
+        return self.received_currency != self.invoice.currency
+
+    @property
+    def received_label(self) -> str:
+        return currencies.symbol(self.received_currency)
+
+    @property
+    def rate_label(self) -> str:
+        return currencies.quote(
+            self.received_currency, self.invoice.currency, self.exchange_rate
+        )
 
 
 class DailyRate(ClinicScopedModel):

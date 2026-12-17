@@ -8,17 +8,20 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import LoginView, LogoutView
 from django.db.models import Count
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.appointments.services import clinic_timezone
 from apps.common.clinic import CLINIC_SESSION_KEY
 from apps.common.decorators import require_clinic, require_roles
+from apps.subscriptions.services import is_blocked_for
 
 from .forms import LoginForm, MembershipForm, UserProfileForm
 from .models import Clinic, Membership, OpeningHour
+from .schedule import can_edit_schedule, upcoming_absences
+from .services import PRACTITIONER_ROLES
 
 WEEKDAY_CHOICES = OpeningHour._meta.get_field("weekday").choices
 
@@ -85,7 +88,11 @@ def switch_clinic(request):
 
 @login_required
 def clinic_detail(request, slug):
-    clinic = get_object_or_404(Clinic, slug=slug, is_active=True)
+    """Fiche d'une clinique, pour ses membres et le superadmin."""
+    clinic = get_object_or_404(request.user.accessible_clinics, slug=slug)
+    if is_blocked_for(request.user, clinic):
+        # Bloquée, elle ne se consulte pas non plus depuis une autre clinique.
+        raise Http404
     staff = clinic.memberships.filter(is_active=True).select_related("user")
     return render(
         request,
@@ -264,9 +271,6 @@ def staff_detail(request, pk):
         clinic=request.clinic,
     )
     opening_hours = membership.opening_hours.all()
-    blocked = membership.blocked_slots.filter(end_at__gte=timezone.now()).order_by(
-        "start_at"
-    )
 
     return render(
         request,
@@ -274,6 +278,12 @@ def staff_detail(request, pk):
         {
             "membership": membership,
             "opening_hours": opening_hours,
-            "blocked_slots": blocked,
+            "absences": upcoming_absences(membership, clinic_timezone(request.clinic)),
+            "is_practitioner": membership.role in PRACTITIONER_ROLES,
+            "can_edit_schedule": can_edit_schedule(
+                user=request.user,
+                own_membership=request.clinic_membership,
+                membership=membership,
+            ),
         },
     )

@@ -26,7 +26,10 @@ def send_daily_agenda(day=None):
     from .services import agenda_notice
 
     summary = {"clinics": 0, "notices": 0, "emails": 0}
-    for clinic in Clinic.objects.filter(is_active=True):
+    # Clinique bloquée : son personnel n'a plus accès aux données des patients.
+    for clinic in Clinic.objects.filter(is_active=True).exclude(
+        subscription__is_blocked=True
+    ):
         summary["clinics"] += 1
         for membership in (
             clinic.memberships.filter(is_active=True)

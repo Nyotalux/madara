@@ -19,50 +19,53 @@ from . import services
 from .models import Invoice, InvoiceLine, Payment
 
 
+class AmountField(forms.DecimalField):
+    """Montant ou taux, accepté comme on l'écrit : « 140 000,50 »."""
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = "".join(value.split())
+        return super().to_python(value)
+
+
 class CurrencyFieldsMixin:
     """Devise et taux de change, avec un taux proposé pour chacune."""
 
     def add_currency_fields(self, clinic, invoice=None):
         editing = invoice is not None and invoice.pk
-        self.base_currency = invoice.base_currency if editing else clinic.currency
-        current = invoice.currency if editing else self.base_currency
-        choices = currencies.currency_choices(
-            self.base_currency, codes=currencies.BILLING_CURRENCIES
-        )
+        base = invoice.base_currency if editing else clinic.currency
+        current = invoice.currency if editing else base
         rates = services.suggested_rates(clinic)
         if editing and invoice.is_converted:
             rates[current] = invoice.exchange_rate
+        self.set_currency_fields(_("Devise de la facture"), base, current, rates)
+
+    def set_currency_fields(self, label, base, current, rates):
+        """``rates`` : taux proposé par devise, face à la devise ``base``."""
+        self.base_currency = base
+        choices = currencies.currency_choices(base, codes=currencies.BILLING_CURRENCIES)
         self.fields["currency"] = forms.ChoiceField(
-            label=_("Devise de la facture"),
-            choices=choices,
-            initial=current,
-            required=False,
+            label=label, choices=choices, initial=current, required=False
         )
-        self.fields["exchange_rate"] = forms.DecimalField(
+        self.fields["exchange_rate"] = AmountField(
             label=_("Taux de change"),
             min_value=Decimal("0.000001"),
             max_digits=16,
             decimal_places=6,
             required=False,
             localize=True,
-            initial=(
-                currencies.format_rate(invoice.exchange_rate)
-                if editing and invoice.is_converted
-                else None
-            ),
+            initial=(currencies.format_rate(rates[current]) if current != base else None),
             help_text=" ; ".join(
-                currencies.quote(code, self.base_currency)
-                for code, _label in choices
-                if code != self.base_currency
+                currencies.quote(code, base) for code, _label in choices if code != base
             ),
         )
         #: Lu par le script de la page (``billing/_currency.html``).
         self.currency_data = {
             code: {
                 "symbol": currencies.symbol(code),
-                "quote": currencies.quote(code, self.base_currency),
-                "strong": currencies.is_stronger(code, self.base_currency),
-                "base": code == self.base_currency,
+                "quote": currencies.quote(code, base),
+                "strong": currencies.is_stronger(code, base),
+                "base": code == base,
                 "rate": currencies.format_rate(rates[code]) if code in rates else "",
             }
             for code, _label in choices
@@ -87,7 +90,7 @@ class DailyRateForm(forms.Form):
     """Taux de référence du dollar pour une journée."""
 
     date = forms.DateField(widget=forms.HiddenInput())
-    usd_rate = forms.DecimalField(
+    usd_rate = AmountField(
         label=_("1 $ en francs congolais (FC)"),
         min_value=Decimal("0.000001"),
         max_digits=16,
@@ -167,7 +170,7 @@ class InvoiceLineForm(forms.Form):
         required=False,
         localize=True,
     )
-    unit_price = forms.DecimalField(
+    unit_price = AmountField(
         label=_("Prix unitaire"),
         min_value=Decimal("0"),
         max_digits=14,
@@ -319,37 +322,33 @@ InvoiceLineModelFormSet = modelformset_factory(
 )
 
 
-class PaymentForm(forms.ModelForm):
-    """Encaissement d'un règlement (partiel ou solde)."""
+class PaymentForm(CurrencyFieldsMixin, forms.ModelForm):
+    """Encaissement d'un règlement, dans la devise de la facture ou une autre."""
 
     class Meta:
         model = Payment
         fields = ["amount", "method", "paid_at", "reference"]
+        localized_fields = ["amount"]
+        field_classes = {"amount": AmountField}
+        labels = {"amount": _("Montant reçu")}
+        help_texts = {"amount": ""}
         widgets = {
             "paid_at": forms.DateTimeInput(
                 attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
             ),
         }
 
-    def __init__(self, *args, invoice=None, **kwargs):
+    def __init__(self, *args, invoice, **kwargs):
         super().__init__(*args, **kwargs)
         self.invoice = invoice
-        if invoice is not None and self.instance.pk is None:
-            self.fields["amount"].initial = invoice.amount_due
+        self.fields["amount"].initial = invoice.amount_due
         self.fields["method"].initial = Payment.Method.CASH
-
-    def clean_amount(self):
-        amount = self.cleaned_data.get("amount")
-        if amount is None:
-            return amount
-        if amount <= 0:
-            raise forms.ValidationError(_("Le montant doit être strictement positif."))
-        if self.invoice is not None and amount > self.invoice.amount_due:
-            raise forms.ValidationError(
-                _("Le règlement dépasse le reste à payer (%(reste)s).")
-                % {"reste": f"{self.invoice.amount_due:.2f}"}
-            )
-        return amount
+        self.set_currency_fields(
+            _("Devise reçue"),
+            invoice.currency,
+            invoice.currency,
+            services.suggested_payment_rates(invoice),
+        )
 
 
 class InvoiceFilterForm(forms.Form):

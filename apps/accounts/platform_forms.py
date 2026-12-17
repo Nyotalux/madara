@@ -180,6 +180,37 @@ class ClinicForm(forms.ModelForm):
             help_text=_("En changer ne convertit ni les tarifs ni les factures passées."),
         )
 
+    @property
+    def sections(self):
+        """Champs regroupés pour la mise en page."""
+        groups = [
+            (_("Identité"), ["name", "legal_name", "logo", "license_number"]),
+            (
+                _("Coordonnées"),
+                [
+                    "address",
+                    "city",
+                    "country",
+                    "phone",
+                    "emergency_phone",
+                    "email",
+                    "website",
+                ],
+            ),
+            (
+                _("Réglages"),
+                [
+                    "currency",
+                    "tax_rate",
+                    "tax_identifier",
+                    "timezone",
+                    "appointment_slot_minutes",
+                    "is_active",
+                ],
+            ),
+        ]
+        return [(title, [self[name] for name in names]) for title, names in groups]
+
     def clean_tax_rate(self):
         # Les factures attendent un ratio : 20 au lieu de 0,20 les bloquerait.
         value = self.cleaned_data["tax_rate"]

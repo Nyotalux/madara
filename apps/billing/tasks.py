@@ -27,7 +27,10 @@ def send_overdue_invoice_reminders():
     from .services import overdue_invoices
 
     summary = {"clinics": 0, "patients_relanced": 0, "notices": 0}
-    for clinic in Clinic.objects.filter(is_active=True):
+    # Clinique bloquée : elle ne peut plus enregistrer les règlements reçus.
+    for clinic in Clinic.objects.filter(is_active=True).exclude(
+        subscription__is_blocked=True
+    ):
         overdue = [
             invoice
             for invoice in overdue_invoices(clinic)

@@ -6,7 +6,7 @@ guichet : 1 $ = 2 800 FC, que la clinique compte en dollars ou en francs.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_UP, Decimal
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
@@ -67,6 +67,15 @@ def from_base(amount, currency: str, base: str, rate) -> Decimal:
             % {"currency": symbol(currency)}
         )
     return converted
+
+
+def amount_to_pay(due, currency: str, invoice_currency: str, rate) -> Decimal:
+    """Somme à remettre en ``currency`` pour solder ``due``, au centime supérieur."""
+    due = Decimal(due)
+    if currency == invoice_currency:
+        return due
+    value = due / rate if is_stronger(currency, invoice_currency) else due * rate
+    return value.quantize(CENT, rounding=ROUND_UP)
 
 
 def format_rate(rate) -> str:

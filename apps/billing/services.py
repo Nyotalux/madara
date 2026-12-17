@@ -82,6 +82,45 @@ def suggested_rates(clinic) -> dict:
     return rates
 
 
+def suggested_payment_rates(invoice) -> dict:
+    """Taux proposé par devise pour encaisser cette facture.
+
+    Payée dans la devise de la clinique, une facture convertie reprend son propre
+    taux : le patient doit la somme annoncée. Sinon, le taux de référence du jour,
+    ou à défaut le dernier utilisé entre les deux devises.
+    """
+    rates = {}
+    payments = (
+        Payment.objects.filter(clinic=invoice.clinic, invoice__currency=invoice.currency)
+        .exclude(received_currency__in=("", invoice.currency))
+        .order_by("received_currency", "-created_at", "-pk")
+        .distinct("received_currency")
+    )
+    rates.update(payments.values_list("received_currency", "exchange_rate"))
+    other = {"USD": "CDF", "CDF": "USD"}.get(invoice.currency)
+    reference = reference_rate(invoice.clinic) if other else None
+    if reference is not None:
+        rates[other] = reference.usd_rate
+    if invoice.is_converted:
+        rates[invoice.base_currency] = invoice.exchange_rate
+    return rates
+
+
+def credited_amount(invoice, amount, currency, rate, remaining) -> Decimal:
+    """Part d'une somme reçue imputée sur la facture, dans sa devise.
+
+    La plus petite somme qui solde la facture peut la dépasser d'une fraction de
+    centime (3,58 $ pour 10 000 FC) : l'arrondi est alors ignoré.
+    """
+    credited = currencies.to_base(amount, currency, invoice.currency, rate)
+    if currency != invoice.currency and credited > remaining:
+        if amount <= currencies.amount_to_pay(
+            remaining, currency, invoice.currency, rate
+        ):
+            return remaining
+    return credited
+
+
 def convert_lines(clinic, lines, currency="", exchange_rate=None) -> list[dict]:
     """Lignes au tarif de la clinique, converties dans la devise de la facture."""
     currency, rate = resolve_currency(clinic, currency, exchange_rate)
@@ -332,11 +371,16 @@ def add_payment(
     *,
     amount,
     method: str,
+    currency: str = "",
+    exchange_rate=None,
     paid_at=None,
     reference: str = "",
     user=None,
 ) -> Payment:
     """Enregistre un règlement et met à jour l'état de la facture.
+
+    ``amount`` est la somme reçue, dans ``currency`` (celle de la facture par
+    défaut) ; elle est imputée sur la facture au taux donné.
 
     Un règlement supérieur au reste à payer est refusé ; le solde atteint,
     la facture passe « payée » (transition définitive).
@@ -346,26 +390,38 @@ def add_payment(
     if invoice.status == Invoice.Status.DRAFT:
         raise ValidationError(_("Émettez la facture avant d'encaisser un règlement."))
 
-    amount = Decimal(str(amount)).quantize(Decimal("0.01"))
-    if amount <= 0:
+    received = Decimal(str(amount)).quantize(Decimal("0.01"))
+    if received <= 0:
         raise ValidationError({"amount": _("Le montant doit être strictement positif.")})
+    currency, rate = resolve_currency(
+        invoice.clinic, currency, exchange_rate, base=invoice.currency
+    )
 
     # Verrou pessimiste : deux encaissements simultanés ne franchissent
     # jamais le total de la facture.
     locked = Invoice.all_objects.select_for_update().get(pk=invoice.pk)
     remaining = locked.total - (locked.paid_amount or Decimal("0"))
+    amount = credited_amount(locked, received, currency, rate, remaining)
     if amount > remaining:
+        most = currencies.amount_to_pay(remaining, currency, locked.currency, rate)
         raise ValidationError(
             {
                 "amount": _("Le règlement dépasse le reste à payer (%(reste)s).")
-                % {"reste": f"{remaining:.2f}"}
+                % {"reste": f"{most:.2f} {currencies.symbol(currency)}"}
             }
+        )
+    if amount <= 0:
+        raise ValidationError(
+            {"amount": _("Cette somme est trop faible pour la devise de la facture.")}
         )
 
     payment = Payment(
         clinic=invoice.clinic,
         invoice=invoice,
         amount=amount,
+        received_currency=currency,
+        received_amount=received,
+        exchange_rate=rate,
         method=method,
         paid_at=paid_at or timezone.now(),
         reference=(reference or "").strip()[:60],

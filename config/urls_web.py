@@ -14,6 +14,8 @@ app_name = "web"
 urlpatterns = [
     # --- Comptes, cliniques et personnel
     path("", include("apps.accounts.urls_web")),
+    # --- Abonnements des cliniques
+    path("", include("apps.subscriptions.urls_web")),
     # --- Tableau de bord (jalon 1)
     path("", include("apps.dashboard.urls_web")),
     # --- Dossiers patients (jalon 2)

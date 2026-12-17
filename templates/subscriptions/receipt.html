@@ -1,0 +1,33 @@
+{% load i18n static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ payment.number }} — {{ app_name }}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="print-page" onload="window.print()">
+<main class="page">
+    <header class="page__header">
+        <div>
+            <h1>{{ app_name }}</h1>
+            <p class="muted">{% translate "Reçu d'abonnement" %}</p>
+        </div>
+        <div>
+            <h2>{{ payment.number }}</h2>
+            <p class="muted">{{ payment.paid_on|date:"d/m/Y" }}</p>
+        </div>
+    </header>
+    {% if payment.cancelled_at %}<div class="alert alert--error">{% translate "Paiement annulé : ce reçu n'est pas valable." %}</div>{% endif %}
+    <section class="card">
+        <dl class="details">
+            <dt>{% translate "Clinique" %}</dt><dd>{{ clinic.legal_name|default:clinic.name }}{% if clinic.city %}, {{ clinic.city }}{% endif %}</dd>
+            {% if payment.plan_name %}<dt>{% translate "Formule" %}</dt><dd>{{ payment.plan_name }}</dd>{% endif %}
+            <dt>{% translate "Période" %}</dt><dd>{{ payment.starts_on|date:"d/m/Y" }} → {{ payment.ends_on|date:"d/m/Y" }}</dd>
+            <dt>{% translate "Montant reçu" %}</dt><dd><strong>{{ payment.amount|floatformat:"2g" }} {{ payment.currency_label }}</strong></dd>
+            <dt>{% translate "Moyen de paiement" %}</dt><dd>{{ payment.get_method_display }}{% if payment.reference %} — {{ payment.reference }}{% endif %}</dd>
+        </dl>
+    </section>
+</main>
+</body>
+</html>
