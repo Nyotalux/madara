@@ -163,9 +163,10 @@ class ConsultationBillingForm(forms.Form):
             fees = active_acts(clinic).filter(category="CONSULTATION", price__gt=0)
             field = self.fields["fee_act"]
             field.queryset = fees
-            field.empty_label = _("Ne pas facturer la consultation")
+            field.empty_label = _("Aucun tarif : consultation non facturée")
             field.label_from_instance = lambda act: f"{act.name} — {act.price:.2f}"
-            field.initial = fees.first()
+            # Plusieurs tarifs : à l'utilisateur de dire lequel s'applique.
+            field.initial = fees.first() if len(fees) == 1 else None
 
         billable = services.billable_items_for_consultation(consultation)
         self.fields["items"].choices = [

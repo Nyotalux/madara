@@ -26,6 +26,7 @@
         {% endif %}
 
         {% if current_clinic %}
+        {% if user.is_platform_staff %}<p class="nav-section">{{ current_clinic.name }}</p>{% endif %}
         <a href="{% url 'web:dashboard' %}" class="nav-link{% if name == 'dashboard' %} is-active{% endif %}" title="{% translate 'Tableau de bord' %}">
             <svg class="icon"><use href="#i-dashboard"></use></svg><span>{% translate "Tableau de bord" %}</span>
         </a>

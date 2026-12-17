@@ -208,13 +208,13 @@ class TestStaffView:
             clinic=clinic, user__email="injection@example.ma"
         ).exists()
 
-    def test_compte_sans_clinique_est_redirige_vers_la_connexion(self, client, db):
+    def test_compte_sans_clinique_voit_une_explication(self, client, db):
         from .factories import UserFactory
 
         client.force_login(UserFactory.create(email="sans-clinique@example.ma"))
         response = client.get(reverse("web:staff-create"))
-        assert response.status_code == 302
-        assert reverse("web:login") in response.url
+        assert response.status_code == 403
+        assert "Aucune clinique" in response.content.decode()
 
 
 class TestProfile:

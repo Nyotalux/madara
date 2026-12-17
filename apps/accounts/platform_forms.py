@@ -50,7 +50,9 @@ class AccessForm(forms.Form):
     """Rôle dans une clinique, avec les mentions portées sur les ordonnances."""
 
     clinic = forms.ModelChoiceField(label=_("Clinique"), queryset=Clinic.objects.none())
-    role = forms.ChoiceField(label=_("Rôle"), choices=Membership.Role.choices)
+    role = forms.ChoiceField(
+        label=_("Rôle"), choices=[("", "---------"), *Membership.Role.choices]
+    )
     specialty = forms.ModelChoiceField(
         label=_("Spécialité"),
         queryset=Specialty.objects.all(),
@@ -73,6 +75,13 @@ class AccessForm(forms.Form):
         if optional:
             self.fields["clinic"].required = False
             self.fields["role"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("clinic") and not cleaned.get("role"):
+            if "role" not in self.errors:
+                self.add_error("role", _("Choisissez un rôle pour cette clinique."))
+        return cleaned
 
 
 class MembershipAccessForm(forms.Form):

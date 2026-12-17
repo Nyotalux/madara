@@ -197,6 +197,20 @@ python manage.py move_private_media --dry-run   # compte seulement
 python manage.py move_private_media
 ```
 
+### Espace superadmin
+
+`/plateforme/` est réservé aux comptes « administrateur plateforme »
+(`is_platform_staff`) : cliniques, création de comptes, accès par clinique et
+réinitialisation des mots de passe. Les mots de passe sont générés, affichés une
+seule fois et à changer à la première connexion ; chaque action est journalisée.
+Les règles vivent dans `apps/accounts/services.py`.
+
+### Facturer une consultation et des médicaments
+
+`bill_consultation` (`apps/billing/services.py`) réunit tarif de consultation, actes,
+examens et médicaments prescrits. Le stock sort à l'émission de la facture et
+revient à son annulation ; un brouillon n'y touche pas.
+
 ### Laboratoire et imagerie
 
 Les règles vivent dans `apps/diagnostics/services.py`.

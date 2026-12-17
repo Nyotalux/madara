@@ -125,7 +125,9 @@ def test_clinique_obligatoire_sauf_pour_un_superadmin(client, superadmin, clinic
     data = {**new_account(clinic), "clinic": "", "role": ""}
     assert client.post(url, data).context["access"].errors
     assert not User.objects.filter(email="ines@example.ma").exists()
-    client.post(url, {**data, "is_platform_staff": "on"})
+    platform = {**data, "is_platform_staff": "on"}
+    assert client.post(url, {**platform, "clinic": clinic.pk}).context["access"].errors
+    client.post(url, platform)
     assert User.objects.get(email="ines@example.ma").is_platform_staff
 
 
