@@ -30,7 +30,7 @@ def site_context(request):
             membership.get_role_display() if membership is not None else None
         ),
         "available_clinics": (
-            user.clinics.all() if user is not None and user.is_authenticated else []
+            user.accessible_clinics if user is not None and user.is_authenticated else []
         ),
         "unread_notifications": _unread_count(user),
         "webpush_public_key": vapid_public_key(),

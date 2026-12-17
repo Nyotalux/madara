@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from .models import Membership, User
@@ -92,7 +93,10 @@ class MembershipForm(forms.ModelForm):
     password = forms.CharField(
         label="Mot de passe",
         required=False,
-        help_text="Laissez vide pour conserver le mot de passe existant.",
+        help_text=(
+            "Laissez vide : l'administrateur de la plateforme générera un mot de "
+            "passe temporaire."
+        ),
         widget=forms.PasswordInput(attrs={"class": "form-control"}),
     )
 
@@ -125,6 +129,19 @@ class MembershipForm(forms.ModelForm):
         if clinic is not None:
             label = getattr(clinic, "name", clinic)
             self.fields["employee_number"].help_text = f"Unique au sein de {label}."
+        if self.instance.pk:
+            # Après la création, seul le superadmin réinitialise un mot de passe ;
+            # l'identité d'un compte plateforme ne se change pas depuis une clinique.
+            del self.fields["password"]
+            if self.instance.user.is_platform_staff:
+                for name in ("email", "first_name", "last_name"):
+                    self.fields[name].disabled = True
+
+    def clean_password(self):
+        password = self.cleaned_data.get("password")
+        if password:
+            validate_password(password)
+        return password
 
     def clean(self):
         cleaned = super().clean()
@@ -133,7 +150,7 @@ class MembershipForm(forms.ModelForm):
         if email:
             user_qs = User.objects.filter(email__iexact=email)
             if instance.pk:
-                user_qs = user_qs.exclude(user=instance.user)
+                user_qs = user_qs.exclude(pk=instance.user_id)
             if user_qs.exists():
                 self.add_error("email", "Un compte utilise déjà cette adresse.")
         return cleaned

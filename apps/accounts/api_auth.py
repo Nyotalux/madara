@@ -23,6 +23,10 @@ class MadaraTokenSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
         user = self.user
+        if user.must_change_password:
+            raise serializers.ValidationError(
+                _("Mot de passe temporaire : connectez-vous au site pour le changer.")
+            )
 
         data["user"] = {
             "id": user.id,

@@ -4,84 +4,192 @@
 {% block title %}{% translate "Tableau de bord" %} — {{ app_name }}{% endblock %}
 
 {% block content %}
+{% with role=current_membership.role|default:"" %}
 <header class="page__header">
     <div>
-        <h1>{% translate "Tableau de bord" %}</h1>
+        <h1>{% translate "Bonjour" %}{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
         <p class="muted">
             {{ today|date:"l j F Y"|capfirst }} — {{ clinic.name }}{% if clinic.city %}, {{ clinic.city }}{% endif %}
         </p>
     </div>
     <div class="page__actions">
-        <a class="btn" href="{% url 'web:reporting' %}">{% translate "Rapports & Indicateurs" %}</a>
-            </div>
+        <a class="btn btn--ghost" href="{% url 'web:reporting' %}">{% translate "Rapports" %}</a>
+        {% if role != 'ACCOUNTANT' %}
+            <a class="btn btn--primary" href="{% url 'web:appointment-create' %}">{% translate "Nouveau rendez-vous" %}</a>
+        {% endif %}
+    </div>
 </header>
 
-<section class="grid grid--4">
-    <article class="card card--stat">
-        <p class="card__label">{% translate "Personnel" %}</p>
-        <p class="card__value">{{ total_staff }}</p>
+<section class="grid grid--4" aria-label="{% translate 'Indicateurs' %}">
+    <article class="card card--stat kpi kpi--accent">
+        <div>
+            <p class="card__label">{% translate "Rendez-vous du jour" %}</p>
+            <p class="card__value">{{ today_count }}</p>
+            <p class="kpi__note">{{ waiting_count }} {% translate "en salle d'attente" %}</p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-calendar"></use></svg></span>
     </article>
-    <article class="card card--stat">
-        <p class="card__label">{% translate "Patients actifs" %}</p>
-        <p class="card__value">{{ patients_count }}</p>
+    <article class="card card--stat kpi">
+        <div>
+            <p class="card__label">{% translate "Patients actifs" %}</p>
+            <p class="card__value">{{ patients_count }}</p>
+            <p class="kpi__note">{{ consultations_count }} {% translate "consultations" %}</p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-users"></use></svg></span>
     </article>
-    <article class="card card--stat">
-        <p class="card__label">{% translate "Produits stock" %}</p>
-        <p class="card__value">{{ products_count }} {% if low_stock_count %}<span class="badge badge--warn">{{ low_stock_count }} {% translate "en stock bas" %}</span>{% endif %}</p>
+    <article class="card card--stat kpi">
+        <div>
+            <p class="card__label">{% translate "Facturé total" %}</p>
+            <p class="card__value">{{ total_invoiced|floatformat:"0g" }} <small>{{ clinic.currency }}</small></p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-receipt"></use></svg></span>
     </article>
-    <article class="card card--stat">
-        <p class="card__label">{% translate "Facturé total" %}</p>
-        <p class="card__value">{{ total_invoiced|floatformat:"0g" }} <small>{{ clinic.currency }}</small></p>
+    <article class="card card--stat kpi">
+        <div>
+            <p class="card__label">{% translate "Personnel" %}</p>
+            <p class="card__value">{{ total_staff }}</p>
+            <p class="kpi__note">{{ doctors|length }} {% translate "médecins en activité" %}</p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-briefcase"></use></svg></span>
     </article>
 </section>
 
 <div class="detail-grid">
-    <section class="card">
-        <header class="card__header">
-            <h2>{% translate "Agenda du jour" %}</h2>
-            <a class="btn btn--ghost btn--sm" href="{% url 'web:agenda' %}">{% translate "Ouvrir l'agenda" %}</a>
-        </header>
-
-        {% if today_appointments %}
-            <p class="muted small">
-                {{ today_count }} {% translate "rendez-vous" %}
-                {% if waiting_count %} — {{ waiting_count }} {% translate "en salle d'attente" %}{% endif %}
-            </p>
-            <ul class="list list--rows">
-                {% for appointment in today_appointments %}
-                    <li class="list__item">
-                        <a href="{% url 'web:appointment-detail' appointment.pk %}">{{ appointment.display_time }}</a>
-                        <strong>{{ appointment.patient.display_name }}</strong>
-                        <span class="muted small">{{ appointment.practitioner_name }}</span>
-                        {% include "appointments/_badge.html" with appointment=appointment %}
+    <div>
+        <section class="card">
+            <header class="card__header">
+                <div>
+                    <h2>{% translate "Rendez-vous de la semaine" %}</h2>
+                    <p class="muted small kpi__note">{{ week_total }} {% translate "rendez-vous, hors annulations" %}</p>
+                </div>
+                <a class="btn btn--secondary btn--sm" href="{% url 'web:agenda-week' %}">{% translate "Voir la semaine" %}</a>
+            </header>
+            <ol class="week-chart">
+                {% for day in week_activity %}
+                    <li>
+                        <a class="week-chart__day{% if day.is_today %} is-today{% endif %}"
+                           href="{% url 'web:agenda' %}?date={{ day.date|date:'Y-m-d' }}"
+                           title="{{ day.date|date:'l j F' }}"
+                           {% if day.is_today %}aria-current="date"{% endif %}>
+                            <span class="week-chart__plot">
+                                <span class="week-chart__value">{{ day.count }}<span class="visually-hidden"> {% translate "rendez-vous," %}</span></span>
+                                <span class="week-chart__bar" style="--share: {{ day.share }}"></span>
+                            </span>
+                            <span class="week-chart__label">{{ day.date|date:"D j" }}</span>
+                        </a>
                     </li>
                 {% endfor %}
-            </ul>
-        {% else %}
-            <p class="empty">{% translate "Aucun rendez-vous aujourd'hui." %}</p>
-        {% endif %}
-    </section>
+            </ol>
+        </section>
 
-    <section class="card">
-        <header class="card__header">
-            <h2>{% translate "Médecins" %}</h2>
-            <a class="btn btn--ghost btn--sm" href="{% url 'web:staff-list' %}">{% translate "Voir le personnel" %}</a>
-        </header>
+        <section class="card">
+            <header class="card__header">
+                <h2>{% translate "Agenda du jour" %}</h2>
+                <a class="btn btn--secondary btn--sm" href="{% url 'web:agenda' %}">{% translate "Ouvrir l'agenda" %}</a>
+            </header>
 
-        {% if doctors %}
+            {% if agenda_preview %}
+                <ul class="list">
+                    {% for appointment in agenda_preview %}
+                        <li>
+                            <a class="agenda-row" href="{% url 'web:appointment-detail' appointment.pk %}">
+                                <span class="agenda-row__time">{{ appointment.display_time }}</span>
+                                <span class="person">
+                                    <span class="avatar" aria-hidden="true">{{ appointment.patient.initials }}</span>
+                                    <span class="person__text">
+                                        <span class="person__name">{{ appointment.patient.display_name }}</span>
+                                        <span class="muted small">{{ appointment.practitioner_name }}</span>
+                                    </span>
+                                </span>
+                                {% include "appointments/_badge.html" with appointment=appointment %}
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="card__footer muted small">{% translate "Rendez-vous restant à traiter, par heure." %}</p>
+            {% elif today_count %}
+                <p class="empty">{% translate "Plus aucun rendez-vous à traiter aujourd'hui." %}</p>
+            {% else %}
+                <p class="empty">{% translate "Aucun rendez-vous aujourd'hui." %}</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <div>
+        <section class="card next-patient">
+            <header class="card__header">
+                <h2>{% translate "Prochain patient" %}</h2>
+                {% if next_appointment %}{% include "appointments/_badge.html" with appointment=next_appointment %}{% endif %}
+            </header>
+            {% if next_appointment %}
+                <div class="person">
+                    <span class="avatar avatar--lg" aria-hidden="true">{{ next_appointment.patient.initials }}</span>
+                    <span class="person__text">
+                        <span class="person__name">{{ next_appointment.patient.display_name }}</span>
+                        <span class="muted small">{{ next_appointment.patient.age_label }}</span>
+                    </span>
+                </div>
+                <dl class="details">
+                    <dt>{% translate "Heure" %}</dt><dd>{{ next_appointment.display_time }}</dd>
+                    <dt>{% translate "Praticien" %}</dt><dd>{{ next_appointment.practitioner_name }}</dd>
+                    <dt>{% translate "Type" %}</dt><dd>{{ next_appointment.get_kind_display }}</dd>
+                    {% if next_appointment.reason %}<dt>{% translate "Motif" %}</dt><dd>{{ next_appointment.reason }}</dd>{% endif %}
+                </dl>
+                <a class="btn btn--primary btn--block" href="{% url 'web:appointment-detail' next_appointment.pk %}">{% translate "Ouvrir le rendez-vous" %}</a>
+            {% else %}
+                <p class="empty">{% translate "Aucun patient attendu pour le moment." %}</p>
+            {% endif %}
+        </section>
+
+        <section class="card">
+            <header class="card__header"><h2>{% translate "À surveiller" %}</h2></header>
             <ul class="list">
-                {% for membership in doctors %}
-                    <li class="list__item">
-                        <a href="{% url 'web:staff-detail' membership.pk %}">{{ membership.user.full_name|default:membership.user.email }}</a>
-                        <span class="muted">
-                            {{ membership.practitioner_profile.specialty.name|default:membership.get_role_display }}
-                        </span>
+                <li>
+                    <a class="watch" href="{% url 'web:product-list' %}">
+                        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-package"></use></svg></span>
+                        <span>{% translate "Produits en stock bas" %}</span>
+                        <strong>{{ low_stock_count }} / {{ products_count }}</strong>
+                    </a>
+                </li>
+                {% if role != 'DOCTOR' and role != 'NURSE' %}
+                    <li>
+                        <a class="watch" href="{% url 'web:invoice-list' %}">
+                            <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-receipt"></use></svg></span>
+                            <span class="person__text">
+                                <span>{% translate "Factures en retard" %}</span>
+                                {% if overdue_count %}<span class="muted small">{{ overdue_amount|floatformat:"0g" }} {{ clinic.currency }}</span>{% endif %}
+                            </span>
+                            <strong>{{ overdue_count }}</strong>
+                        </a>
                     </li>
-                {% endfor %}
+                {% endif %}
             </ul>
-        {% else %}
-            <p class="empty">{% translate "Aucun médecin enregistré pour cette clinique." %}</p>
-        {% endif %}
-    </section>
+        </section>
+
+        <section class="card">
+            <header class="card__header">
+                <h2>{% translate "Médecins" %}</h2>
+                <a class="btn btn--secondary btn--sm" href="{% url 'web:staff-list' %}">{% translate "Voir le personnel" %}</a>
+            </header>
+            {% if doctors %}
+                <ul class="list">
+                    {% for membership in doctors %}
+                        <li class="list__item">
+                            <a class="person" href="{% url 'web:staff-detail' membership.pk %}">
+                                <span class="avatar" aria-hidden="true">{{ membership.user.first_name|first|default:membership.user.email|first|upper }}{{ membership.user.last_name|first|upper }}</span>
+                                <span class="person__text">
+                                    <span class="person__name">{{ membership.user.full_name|default:membership.user.email }}</span>
+                                    <span class="muted small">{{ membership.practitioner_profile.specialty.name|default:membership.get_role_display }}</span>
+                                </span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty">{% translate "Aucun médecin enregistré pour cette clinique." %}</p>
+            {% endif %}
+        </section>
+    </div>
 </div>
+{% endwith %}
 {% endblock %}

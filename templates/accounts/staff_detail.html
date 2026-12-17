@@ -12,7 +12,7 @@
             {% if membership.is_contract_expired %} · <span class="badge badge--alert">{% translate "Contrat échu" %}</span>{% endif %}
         </p>
     </div>
-    {% if current_membership.role == "ADMIN" %}
+    {% if current_membership.role == "ADMIN" or user.is_platform_staff %}
         <a class="btn btn--ghost" href="{% url 'web:staff-edit' membership.pk %}">{% translate "Modifier" %}</a>
     {% endif %}
 </header>

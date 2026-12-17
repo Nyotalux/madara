@@ -20,6 +20,7 @@ from apps.appointments.models import Appointment
 from apps.appointments.services import clinic_timezone, day_bounds
 from apps.common.decorators import require_clinic, require_roles
 from apps.common.pagination import paginate
+from apps.inventory.models import Product
 from apps.patients.models import Patient
 
 from . import services
@@ -141,7 +142,7 @@ def consultation_detail(request, pk):
             "can_prescribe_exams": can_write and is_open,
             "can_invoice": is_open
             and _has_any_role(request, BILLING_ROLES)
-            and _has_billable_items(consultation),
+            and _has_something_to_bill(consultation),
             "can_write": can_write,
             "can_complete": (
                 consultation.can_be_completed
@@ -386,12 +387,17 @@ def prescription_create(request, pk):
                 _("Ordonnance %(reference)s créée.")
                 % {"reference": prescription.reference},
             )
+            if "print" in request.POST:
+                return redirect("web:prescription-print", pk=prescription.pk)
             return redirect(reverse("web:consultation-detail", args=[consultation.pk]))
 
     return render(
         request,
         "consultations/prescription_form.html",
         {
+            "medicines": Product.objects.filter(
+                clinic=request.clinic, category=Product.Category.MEDICINE
+            ),
             "consultation": consultation,
             "form": form,
             "formset": formset,
@@ -403,12 +409,44 @@ def prescription_create(request, pk):
 @login_required
 @require_clinic
 @require_roles(*READ_ROLES)
+def prescription_list(request):
+    """Ordonnances de la clinique, à retrouver et à réimprimer."""
+    queryset = Prescription.objects.filter(clinic=request.clinic).select_related(
+        "patient", "practitioner__user", "consultation"
+    )
+    if _is_practitioner_scoped(request):
+        queryset = queryset.filter(practitioner=request.clinic_membership)
+    needle = (request.GET.get("q") or "").strip()
+    if needle:
+        queryset = queryset.filter(
+            Q(reference__icontains=needle)
+            | Q(patient__first_name__icontains=needle)
+            | Q(patient__last_name__icontains=needle)
+            | Q(patient__reference__icontains=needle)
+            | Q(items__medication__icontains=needle)
+        ).distinct()
+    page = paginate(request, queryset.prefetch_related("items"))
+    return render(
+        request,
+        "consultations/prescription_list.html",
+        {"prescriptions": page["page_obj"].object_list, "needle": needle, **page},
+    )
+
+
+@login_required
+@require_clinic
+@require_roles(*READ_ROLES)
 def prescription_print(request, pk):
     """Ordonnance imprimable à remettre au patient."""
     prescription = get_object_or_404(
         Prescription.objects.filter(
             clinic=request.clinic, pk=pk, is_active=True
-        ).select_related("patient", "practitioner__user", "consultation"),
+        ).select_related(
+            "patient",
+            "practitioner__user",
+            "practitioner__practitioner_profile__specialty",
+            "consultation",
+        ),
         pk=pk,
     )
     if not _can_read_prescription(request, prescription):
@@ -528,10 +566,14 @@ def _clinical_context(consultation):
     }
 
 
-def _has_billable_items(consultation) -> bool:
-    from apps.billing.services import billable_items_for_consultation
+def _has_something_to_bill(consultation) -> bool:
+    from apps.billing import services as billing
 
-    return bool(billable_items_for_consultation(consultation))
+    return bool(
+        not billing.has_consultation_fee(consultation)
+        or billing.billable_items_for_consultation(consultation)
+        or billing.unbilled_prescription_items(consultation).exists()
+    )
 
 
 def _has_any_role(request, roles) -> bool:

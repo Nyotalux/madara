@@ -9,7 +9,7 @@
         <h1>{% translate "Personnel de la clinique" %}</h1>
         <p class="muted">{{ current_clinic.name }}</p>
     </div>
-    {% if current_membership.role == "ADMIN" %}
+    {% if current_membership.role == "ADMIN" or user.is_platform_staff %}
         <a class="btn btn--primary" href="{% url 'web:staff-create' %}">{% translate "Nouveau membre" %}</a>
     {% endif %}
 </header>

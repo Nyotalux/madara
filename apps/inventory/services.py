@@ -148,6 +148,11 @@ def record_movement(
     return movement
 
 
+def sellable_products(clinic):
+    """Articles facturables : actifs et dotés d'un prix de vente."""
+    return Product.objects.filter(clinic=clinic, sale_price__gt=0).order_by("name")
+
+
 def low_stock_products(clinic=None):
     """Produits actifs sous leur seuil d'alerte : alertes et rapport quotidien."""
     queryset = Product.objects.filter(stock_quantity__lte=models.F("low_stock_threshold"))

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Facturer la consultation" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Facturer la consultation" %}</h1>
+        <p class="muted">{{ consultation.patient.display_name }} · <span class="mono">{{ consultation.reference }}</span>
+            · {{ consultation.started_at|date:"d/m/Y H:i" }} · {{ consultation.practitioner_name }}</p>
+    </div>
+    <a class="btn btn--ghost" href="{% url 'web:billing-pending' %}">{% translate "Consultations à facturer" %}</a>
+</header>
+
+{% if invoices %}
+    <div class="alert">{% translate "Déjà facturé :" %}
+        {% for invoice in invoices %}<a href="{% url 'web:invoice-detail' invoice.pk %}">{{ invoice.reference }}</a> ({{ invoice.get_status_display }}){% if not forloop.last %}, {% endif %}{% endfor %}
+    </div>
+{% endif %}
+
+<form method="post" class="form-card" novalidate>
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<div class="alert alert--error">{{ error }}</div>{% endfor %}
+
+    <fieldset>
+        <legend>{% translate "Consultation" %}</legend>
+        {% if form.fee_recorded %}
+            <p class="muted">{% translate "Le tarif de consultation fait déjà partie des actes réalisés." %}</p>
+        {% elif form.fee_act.field.queryset.exists %}
+            {% include "includes/field.html" with field=form.fee_act %}
+        {% else %}
+            <p class="muted">{% translate "Aucun tarif de consultation au catalogue." %}
+                <a href="{% url 'web:catalog-list' %}">{% translate "Voir les tarifs et actes" %}</a></p>
+        {% endif %}
+    </fieldset>
+
+    {% if form.fields.items.choices %}
+        <fieldset>
+            <legend>{% translate "Actes et examens" %}</legend>
+            <div class="check-list">{{ form.items }}</div>
+            {% for error in form.items.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </fieldset>
+    {% endif %}
+
+    {% if form.prescribed %}
+        <fieldset>
+            <legend>{% translate "Médicaments prescrits" %}</legend>
+            <p class="muted small">{% translate "Ne facturez que ce que la clinique délivre. Le stock est diminué à l'émission de la facture." %}</p>
+            {% for item, product, quantity in form.medicine_rows %}
+                <div class="medicine">
+                    <p class="medicine__name"><strong>{{ item.medication }}</strong>
+                        <span class="muted small">{{ item.dosage }}{% if item.frequency %} · {{ item.frequency }}{% endif %}{% if item.duration %} · {{ item.duration }}{% endif %}</span></p>
+                    {% include "includes/field.html" with field=product %}
+                    {% include "includes/field.html" with field=quantity %}
+                </div>
+            {% endfor %}
+        </fieldset>
+    {% endif %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary" name="emit" value="1">{% translate "Émettre la facture" %}</button>
+        <button type="submit" class="btn" name="emit" value="0">{% translate "Enregistrer en brouillon" %}</button>
+    </div>
+</form>
+{% endblock %}

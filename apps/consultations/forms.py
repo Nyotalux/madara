@@ -267,7 +267,9 @@ class PrescriptionItemForm(forms.ModelForm):
         model = PrescriptionItem
         fields = ["medication", "dosage", "frequency", "duration", "instructions"]
         widgets = {
-            "medication": forms.TextInput(attrs={"placeholder": _("Paracétamol 1 g")}),
+            "medication": forms.TextInput(
+                attrs={"placeholder": _("Paracétamol 1 g"), "list": "medicaments-stock"}
+            ),
             "dosage": forms.TextInput(attrs={"placeholder": _("1 comprimé")}),
             "frequency": forms.TextInput(attrs={"placeholder": _("3 fois par jour")}),
             "duration": forms.TextInput(attrs={"placeholder": _("5 jours")}),

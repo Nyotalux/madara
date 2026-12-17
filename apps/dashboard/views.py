@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
@@ -11,7 +13,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Membership
 from apps.appointments.models import Appointment
-from apps.appointments.services import clinic_timezone, day_bounds
+from apps.appointments.services import clinic_timezone, day_bounds, local_now, week_bounds
 from apps.billing.models import Invoice, Payment
 from apps.billing.services import overdue_invoices
 from apps.common.decorators import require_clinic
@@ -21,6 +23,30 @@ from apps.inventory.services import low_stock_products
 from apps.patients.models import Patient
 from apps.payroll import services as payroll_services
 from apps.payroll.models import Payslip
+
+#: Nombre de rendez-vous affichés dans l'aperçu de l'agenda du jour.
+AGENDA_PREVIEW_SIZE = 8
+
+
+def _week_activity(appointments, today, tz) -> list[dict]:
+    """Rendez-vous par jour, du lundi au dimanche de la semaine en cours."""
+    week_start, week_end = week_bounds(today, tz=tz)
+    starts = appointments.filter(
+        start_at__gte=week_start, start_at__lt=week_end
+    ).values_list("start_at", flat=True)
+    counts = Counter(timezone.localtime(start, tz).date() for start in starts)
+    peak = max(counts.values(), default=0)
+    monday = today - timedelta(days=today.weekday())
+    days = [monday + timedelta(days=offset) for offset in range(7)]
+    return [
+        {
+            "date": day,
+            "count": counts[day],
+            "share": round(counts[day] * 100 / peak) if peak else 0,
+            "is_today": day == today,
+        }
+        for day in days
+    ]
 
 
 @login_required
@@ -37,25 +63,31 @@ def dashboard(request):
     role_counts = {row["role"]: row["total"] for row in staff_stats}
 
     tz = clinic_timezone(clinic)
-    today = timezone.localdate()
+    today = local_now(tz).date()
     day_start, day_end = day_bounds(today, tz)
-    today_appointments = (
-        Appointment.objects.filter(
-            clinic=clinic, start_at__lt=day_end, end_at__gt=day_start
-        )
-        .select_related("patient", "practitioner__user")
-        .order_by("start_at")
-    )
+    appointments = Appointment.objects.filter(clinic=clinic)
     membership = getattr(request, "clinic_membership", None)
     if (
         membership is not None
         and not request.user.is_platform_staff
         and membership.role in ("DOCTOR", "NURSE")
     ):
-        today_appointments = today_appointments.filter(practitioner=membership)
+        appointments = appointments.filter(practitioner=membership)
 
+    today_appointments = (
+        appointments.filter(start_at__lt=day_end, end_at__gt=day_start)
+        .select_related("patient", "practitioner__user")
+        .order_by("start_at")
+    )
     active_today = today_appointments.exclude(
-        status__in=(Appointment.Status.DONE, Appointment.Status.CANCELLED)
+        status__in=(
+            Appointment.Status.DONE,
+            Appointment.Status.CANCELLED,
+            Appointment.Status.NO_SHOW,
+        )
+    )
+    week_activity = _week_activity(
+        appointments.exclude(status=Appointment.Status.CANCELLED), today, tz
     )
     next_appointment = (
         active_today.filter(start_at__gte=timezone.now()).first() or active_today.first()
@@ -83,6 +115,9 @@ def dashboard(request):
     context = {
         "clinic": clinic,
         "today_appointments": today_appointments,
+        "agenda_preview": active_today[:AGENDA_PREVIEW_SIZE],
+        "week_activity": week_activity,
+        "week_total": sum(day["count"] for day in week_activity),
         "today_count": today_appointments.count(),
         "waiting_count": waiting_count,
         "next_appointment": next_appointment,
@@ -91,7 +126,7 @@ def dashboard(request):
         "total_staff": sum(role_counts.values()),
         "doctors": clinic.memberships.filter(
             role=Membership.Role.DOCTOR, is_active=True
-        ).select_related("user"),
+        ).select_related("user", "practitioner_profile__specialty"),
         "today": today,
         # Jalon 7 indicators
         "patients_count": patients_count,

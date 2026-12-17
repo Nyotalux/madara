@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Réinitialiser le mot de passe" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Réinitialiser le mot de passe" %}</h1>
+        <p class="muted">{{ account.full_name }} · {{ account.email }}</p>
+    </div>
+</header>
+
+<form method="post" class="card form-narrow">
+    {% csrf_token %}
+    <p>{% translate "L'ancien mot de passe cessera de fonctionner et l'utilisateur sera déconnecté partout. Un mot de passe temporaire s'affichera ensuite : à vous de le lui transmettre." %}</p>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Générer un mot de passe temporaire" %}</button>
+        <a class="btn btn--ghost" href="{% url 'web:platform-user' account.pk %}">{% translate "Annuler" %}</a>
+    </div>
+</form>
+{% endblock %}

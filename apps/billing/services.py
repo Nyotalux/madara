@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -43,7 +43,8 @@ def create_invoice(
 ) -> Invoice:
     """Crée une facture (brouillon ou directement émise) avec ses lignes.
 
-    ``lines`` : liste de dictionnaires ``{"label", "quantity", "unit_price"}``.
+    ``lines`` : liste de dictionnaires ``{"label", "quantity", "unit_price"}``,
+    avec ``"product"`` pour un article du stock (sorti à l'émission).
     Les lignes vides (sans libellé ou à prix nul) sont ignorées ; une facture
     sans aucune ligne est refusée.
     """
@@ -54,6 +55,7 @@ def create_invoice(
 
     cleaned = [
         {
+            "product": item.get("product"),
             "label": str(item.get("label") or "").strip()[:160],
             "quantity": Decimal(str(item.get("quantity") or 1)),
             "unit_price": Decimal(str(item.get("unit_price") or 0)).quantize(
@@ -99,6 +101,7 @@ def create_invoice(
 
     if status == Invoice.Status.ISSUED:
         _issue(invoice, due_days=due_days)
+        _move_stock(invoice, "OUT", user=user)
     return invoice
 
 
@@ -111,20 +114,75 @@ def _issue(invoice: Invoice, *, due_days: int | None = None) -> None:
     invoice.save(update_fields=["due_at", "status", "issued_at", "updated_at"])
 
 
+def _lock_status(invoice: Invoice) -> None:
+    """Relit l'état sous verrou : un double clic n'agit pas deux fois."""
+    locked = Invoice.all_objects.select_for_update().get(pk=invoice.pk)
+    invoice.status = locked.status
+    invoice.paid_amount = locked.paid_amount
+
+
+def _move_stock(invoice: Invoice, kind: str, *, user=None) -> None:
+    """Sort du stock (émission) ou y remet (annulation) les articles facturés."""
+    from apps.inventory.services import record_movement
+
+    label = _("Facture %(ref)s") if kind == "OUT" else _("Annulation facture %(ref)s")
+    lines = invoice.lines.filter(product__isnull=False).select_related("product")
+    # Ordre constant : deux émissions simultanées ne s'interbloquent pas.
+    for line in lines.order_by("product_id", "pk"):
+        try:
+            record_movement(
+                invoice.clinic,
+                line.product,
+                kind=kind,
+                quantity=line.quantity,
+                reason=str(label) % {"ref": invoice.reference},
+                user=user,
+            )
+        except ValidationError as error:
+            raise ValidationError(
+                f"{line.product.name} : {' '.join(error.messages)}"
+            ) from error
+
+
+def product_line(clinic, product, quantity) -> dict:
+    """Ligne de facture d'un article du stock, au prix de vente courant."""
+    if product.clinic_id != clinic.pk or not product.is_active:
+        raise ValidationError(_("Ce produit n'est pas disponible dans cette clinique."))
+    if product.sale_price <= 0:
+        raise ValidationError(
+            _("%(name)s n'a pas de prix de vente : complétez sa fiche de stock.")
+            % {"name": product.name}
+        )
+    return {
+        "product": product,
+        "label": product.name,
+        "quantity": quantity,
+        "unit_price": product.sale_price,
+    }
+
+
 @transaction.atomic
 def issue_invoice(invoice: Invoice, *, due_days: int | None = None, user=None) -> Invoice:
     """Émet un brouillon : les lignes ne sont plus modifiables, la facture part."""
     if invoice.lines.count() == 0:
         raise ValidationError(_("Impossible d'émettre une facture sans prestation."))
+    _lock_status(invoice)
+    if invoice.status == Invoice.Status.ISSUED:
+        return invoice
     invoice.transition_to(Invoice.Status.ISSUED, user=user)
     if invoice.due_at is None:
         _issue(invoice, due_days=due_days)
+    _move_stock(invoice, "OUT", user=user)
     return invoice
 
 
 @transaction.atomic
 def cancel_invoice(invoice: Invoice, *, reason: str = "", user=None) -> Invoice:
-    """Annule une facture : réservée aux factures sans aucun règlement."""
+    """Annule une facture sans règlement ; ses articles reviennent en stock."""
+    _lock_status(invoice)
+    if invoice.status == Invoice.Status.CANCELLED:
+        return invoice
+    was_issued = invoice.status != Invoice.Status.DRAFT
     if (invoice.paid_amount or Decimal("0")) > 0:
         raise ValidationError(
             _(
@@ -133,6 +191,8 @@ def cancel_invoice(invoice: Invoice, *, reason: str = "", user=None) -> Invoice:
             )
         )
     invoice.transition_to(Invoice.Status.CANCELLED, reason=reason, user=user)
+    if was_issued:
+        _move_stock(invoice, "IN", user=user)
     return invoice
 
 
@@ -274,7 +334,7 @@ def _lines_for(item) -> list[dict]:
 
 @transaction.atomic
 def invoice_billable_items(
-    *, clinic, patient, items, consultation=None, user=None
+    *, clinic, patient, items, consultation=None, extra_lines=(), user=None
 ) -> Invoice:
     """Crée une facture brouillon à partir d'actes et de demandes d'examens.
 
@@ -294,7 +354,7 @@ def invoice_billable_items(
             or owner.patient_id != patient.pk
         ):
             raise ValidationError(_("Un élément à facturer concerne un autre patient."))
-    lines = [line for item in items for line in _lines_for(item)]
+    lines = [line for item in items for line in _lines_for(item)] + list(extra_lines)
     if not lines:
         raise ValidationError(_("Rien à facturer : tout est déjà facturé."))
     invoice = create_invoice(
@@ -312,15 +372,99 @@ def invoice_billable_items(
 
 def invoice_consultation(consultation, *, user=None) -> Invoice:
     """Facture brouillon : actes réalisés et examens prescrits non facturés."""
-    if consultation.status == "CANCELLED":
+    return bill_consultation(consultation, user=user)
+
+
+def item_key(item) -> str:
+    """Identifiant de formulaire d'un élément facturable (``labrequest-12``)."""
+    return f"{item._meta.model_name}-{item.pk}"
+
+
+def unbilled_prescription_items(consultation):
+    """Médicaments prescrits pendant la consultation et pas encore facturés."""
+    from apps.consultations.models import PrescriptionItem
+
+    return (
+        PrescriptionItem.objects.filter(
+            prescription__consultation=consultation, prescription__is_active=True
+        )
+        .filter(
+            models.Q(invoice__isnull=True)
+            | models.Q(invoice__status=Invoice.Status.CANCELLED)
+        )
+        .select_related("prescription")
+    )
+
+
+def has_consultation_fee(consultation) -> bool:
+    """La consultation elle-même figure déjà parmi les actes réalisés."""
+    return consultation.acts.filter(act__category="CONSULTATION").exists()
+
+
+def consultations_to_bill(clinic):
+    """Consultations non annulées sans aucune facture en cours de validité."""
+    from apps.consultations.models import Consultation
+
+    invoices = Invoice.all_objects.filter(consultation=models.OuterRef("pk")).exclude(
+        status=Invoice.Status.CANCELLED
+    )
+    return (
+        Consultation.objects.filter(clinic=clinic)
+        .exclude(status=Consultation.Status.CANCELLED)
+        .filter(~models.Exists(invoices))
+        .select_related("patient", "practitioner__user")
+        .order_by("-started_at")
+    )
+
+
+@transaction.atomic
+def bill_consultation(
+    consultation, *, fee_act=None, item_keys=None, medicines=(), issue=False, user=None
+) -> Invoice:
+    """Facture une consultation : tarif, actes, examens et médicaments.
+
+    ``fee_act`` ajoute le tarif de consultation aux actes réalisés ;
+    ``item_keys`` limite aux éléments choisis (tous par défaut) ;
+    ``medicines`` : ``{"item", "product", "quantity"}`` par ligne d'ordonnance.
+    """
+    from apps.consultations.models import Consultation
+    from apps.consultations.services import add_act
+
+    # Verrou : deux personnes ne facturent pas la même consultation en parallèle.
+    consultation = Consultation.all_objects.select_for_update().get(pk=consultation.pk)
+    if consultation.status == Consultation.Status.CANCELLED:
         raise ValidationError(_("Une consultation annulée ne se facture pas."))
-    return invoice_billable_items(
+
+    items = billable_items_for_consultation(consultation)
+    if item_keys is not None:
+        items = [item for item in items if item_key(item) in item_keys]
+    if fee_act is not None:
+        if has_consultation_fee(consultation):
+            raise ValidationError(_("Le tarif de consultation est déjà saisi."))
+        items.insert(0, add_act(consultation, act=fee_act, user=user))
+
+    medicines = list(medicines)
+    free = set(unbilled_prescription_items(consultation).values_list("pk", flat=True))
+    if any(row["item"].pk not in free for row in medicines):
+        raise ValidationError(_("Un médicament est déjà facturé."))
+
+    invoice = invoice_billable_items(
         clinic=consultation.clinic,
         patient=consultation.patient,
         consultation=consultation,
-        items=billable_items_for_consultation(consultation),
+        items=items,
+        extra_lines=[
+            product_line(consultation.clinic, row["product"], row["quantity"])
+            for row in medicines
+        ],
         user=user,
     )
+    for row in medicines:
+        row["item"].invoice = invoice
+        row["item"].save(update_fields=["invoice"])
+    if issue:
+        issue_invoice(invoice, user=user)
+    return invoice
 
 
 def invoice_exam_request(exam_request, *, user=None) -> Invoice:

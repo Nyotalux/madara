@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Consultations à facturer" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Consultations à facturer" %}</h1>
+        <p class="muted">{% blocktranslate count counter=paginator.count %}1 consultation sans facture{% plural %}{{ counter }} consultations sans facture{% endblocktranslate %}</p>
+    </div>
+    <a class="btn btn--ghost" href="{% url 'web:invoice-list' %}">{% translate "Toutes les factures" %}</a>
+</header>
+
+<form method="get" class="filters-filters" role="search">
+    <div class="filters-grid">
+        <div class="field field--full">
+            <label for="id_q">{% translate "Recherche" %}</label>
+            <input type="search" name="q" id="id_q" value="{{ needle }}" placeholder="{% translate 'Patient ou référence…' %}">
+        </div>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button></div>
+</form>
+
+{% if consultations %}
+    <table class="table">
+        <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Patient" %}</th><th>{% translate "Praticien" %}</th><th>{% translate "Type" %}</th><th></th></tr></thead>
+        <tbody>
+            {% for consultation in consultations %}
+                <tr>
+                    <td>{{ consultation.started_at|date:"d/m/Y H:i" }}<div class="muted small mono">{{ consultation.reference }}</div></td>
+                    <td>{{ consultation.patient.display_name }}</td>
+                    <td>{{ consultation.practitioner_name }}</td>
+                    <td>{{ consultation.kind_label }}</td>
+                    <td class="table__actions"><a class="btn btn--primary btn--sm" href="{% url 'web:invoice-from-consultation' consultation.pk %}">{% translate "Facturer" %}</a></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+{% else %}
+    <p class="empty empty--block">{% translate "Aucune consultation à facturer." %}</p>
+{% endif %}
+{% endblock %}

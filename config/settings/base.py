@@ -83,6 +83,8 @@ MIDDLEWARE = [
     "django_htmx.middleware.HtmxMiddleware",
     # Résout la clinique courante (session web / en-tête X-Clinic en API).
     "apps.common.middleware.CurrentClinicMiddleware",
+    # Mot de passe temporaire : impose d'en choisir un avant tout autre écran.
+    "apps.accounts.middleware.TemporaryPasswordMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
 ]
 
@@ -246,6 +248,8 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": False,
     "UPDATE_LAST_LOGIN": True,
+    # Changer ou réinitialiser un mot de passe invalide les jetons déjà émis.
+    "CHECK_REVOKE_TOKEN": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 

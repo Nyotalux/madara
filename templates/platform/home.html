@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Plateforme" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Plateforme" %}</h1>
+        <p class="muted">{% translate "Cliniques, comptes et mots de passe" %}</p>
+    </div>
+    <div class="page__actions">
+        <a class="btn btn--ghost" href="{% url 'web:platform-clinic-create' %}">{% translate "Nouvelle clinique" %}</a>
+        <a class="btn btn--primary" href="{% url 'web:platform-user-create' %}">{% translate "Nouveau compte" %}</a>
+    </div>
+</header>
+
+<section class="grid grid--4" aria-label="{% translate 'Indicateurs' %}">
+    <a class="card card--stat kpi kpi--accent" href="{% url 'web:platform-clinics' %}">
+        <div>
+            <p class="card__label">{% translate "Cliniques actives" %}</p>
+            <p class="card__value">{{ stats.clinics }}</p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-building"></use></svg></span>
+    </a>
+    <a class="card card--stat kpi" href="{% url 'web:platform-users' %}?state=active">
+        <div>
+            <p class="card__label">{% translate "Comptes actifs" %}</p>
+            <p class="card__value">{{ stats.users }}</p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-users"></use></svg></span>
+    </a>
+    <a class="card card--stat kpi" href="{% url 'web:platform-users' %}?state=temporary">
+        <div>
+            <p class="card__label">{% translate "Mots de passe temporaires" %}</p>
+            <p class="card__value">{{ stats.temporary }}</p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-key"></use></svg></span>
+    </a>
+    <a class="card card--stat kpi" href="{% url 'web:platform-users' %}?state=orphan">
+        <div>
+            <p class="card__label">{% translate "Comptes sans clinique" %}</p>
+            <p class="card__value">{{ stats.orphans }}</p>
+        </div>
+        <span class="kpi__icon" aria-hidden="true"><svg class="icon"><use href="#i-user"></use></svg></span>
+    </a>
+</section>
+
+<div class="detail-grid">
+    <section class="card">
+        <header class="card__header">
+            <h2>{% translate "Cliniques" %}</h2>
+            <a class="btn btn--secondary btn--sm" href="{% url 'web:platform-clinics' %}">{% translate "Gérer" %}</a>
+        </header>
+        {% include "platform/_clinics.html" %}
+    </section>
+
+    <section class="card">
+        <header class="card__header">
+            <h2>{% translate "Derniers comptes" %}</h2>
+            <a class="btn btn--secondary btn--sm" href="{% url 'web:platform-users' %}">{% translate "Voir tout" %}</a>
+        </header>
+        <ul class="list">
+            {% for account in recent_users %}
+                <li class="list__item">
+                    <a class="person" href="{% url 'web:platform-user' account.pk %}">
+                        <span class="avatar" aria-hidden="true">{{ account.full_name|first|upper }}</span>
+                        <span class="person__text">
+                            <span class="person__name">{{ account.full_name }}</span>
+                            <span class="muted small">{{ account.email }}</span>
+                        </span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

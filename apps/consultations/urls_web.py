@@ -45,6 +45,7 @@ urlpatterns = [
         views.act_remove,
         name="consultation-act-remove",
     ),
+    path("ordonnances/", views.prescription_list, name="prescription-list"),
     path(
         "ordonnances/<int:pk>/imprimer/",
         views.prescription_print,

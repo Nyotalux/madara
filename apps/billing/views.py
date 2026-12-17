@@ -21,12 +21,15 @@ from django.utils.translation import gettext_lazy as _
 from apps.catalog.services import price_list
 from apps.common.decorators import require_clinic, require_roles
 from apps.common.pagination import paginate
+from apps.inventory.services import sellable_products
 
 from .forms import (
+    ConsultationBillingForm,
     InvoiceFilterForm,
     InvoiceForm,
     InvoiceLineFormSet,
     PaymentForm,
+    ProductLineFormSet,
 )
 from .models import Invoice, Payment
 from .services import (
@@ -34,13 +37,15 @@ from .services import (
     BILLING_READ_ROLES,
     BILLING_WRITE_ROLES,
     add_payment,
+    bill_consultation,
     cancel_invoice,
+    consultations_to_bill,
     create_invoice,
     delete_payment,
-    invoice_consultation,
     invoice_exam_request,
     issue_invoice,
     overdue_invoices,
+    product_line,
     unpaid_invoices,
 )
 
@@ -145,15 +150,21 @@ def invoice_print(request, pk: int):
 @require_clinic
 @require_roles(*BILLING_WRITE_ROLES)
 def invoice_create(request):
-    """Nouvelle facture : en-tête + cinq lignes de prestation (formset)."""
+    """Nouvelle facture : en-tête, prestations et articles du stock."""
     clinic = request.clinic
     form = InvoiceForm(clinic=clinic)
     formset = InvoiceLineFormSet()
+    products = sellable_products(clinic)
+    product_options = {"prefix": "products", "form_kwargs": {"products": products}}
+    product_formset = ProductLineFormSet(**product_options)
 
     if request.method == "POST":
         form = InvoiceForm(request.POST, clinic=clinic)
         formset = InvoiceLineFormSet(request.POST)
-        if form.is_valid() and formset.is_valid():
+        if "products-TOTAL_FORMS" in request.POST:
+            product_formset = ProductLineFormSet(request.POST, **product_options)
+        products_valid = not product_formset.is_bound or product_formset.is_valid()
+        if form.is_valid() and formset.is_valid() and products_valid:
             lines = [
                 cleaned
                 for subform in formset
@@ -161,6 +172,12 @@ def invoice_create(request):
                 if cleaned
             ]
             try:
+                if product_formset.is_bound:
+                    lines += [
+                        product_line(clinic, row["product"], row.get("quantity") or 1)
+                        for row in product_formset.cleaned_data
+                        if row.get("product")
+                    ]
                 invoice = create_invoice(
                     clinic=clinic,
                     patient=form.cleaned_data["patient"],
@@ -189,7 +206,13 @@ def invoice_create(request):
     return render(
         request,
         "billing/invoice_form.html",
-        {"form": form, "formset": formset, "price_list": price_list(clinic)},
+        {
+            "form": form,
+            "formset": formset,
+            "product_formset": product_formset,
+            "has_products": products.exists(),
+            "price_list": price_list(clinic),
+        },
     )
 
 
@@ -319,26 +342,69 @@ def payment_delete(request, pk: int, payment_pk: int):
 @login_required
 @require_clinic
 @require_roles(*BILLING_WRITE_ROLES)
+def billing_pending(request):
+    """Consultations qui n'ont encore donné lieu à aucune facture."""
+    consultations = consultations_to_bill(request.clinic)
+    needle = (request.GET.get("q") or "").strip()
+    if needle:
+        consultations = consultations.filter(
+            Q(patient__first_name__icontains=needle)
+            | Q(patient__last_name__icontains=needle)
+            | Q(patient__reference__icontains=needle)
+            | Q(reference__icontains=needle)
+        )
+    page = paginate(request, consultations)
+    return render(
+        request,
+        "billing/pending_list.html",
+        {"consultations": page["page_obj"].object_list, "needle": needle, **page},
+    )
+
+
+@login_required
+@require_clinic
+@require_roles(*BILLING_WRITE_ROLES)
 def invoice_from_consultation(request, pk: int):
-    """Facture brouillon des actes et examens non facturés d'une consultation."""
+    """Choix de ce qu'on facture : consultation, actes, examens, médicaments."""
     from apps.consultations.models import Consultation
 
     consultation = get_object_or_404(
         Consultation.objects.filter(clinic=request.clinic), pk=pk
     )
-    if request.method != "POST":
-        return redirect("web:consultation-detail", pk=consultation.pk)
-    try:
-        invoice = invoice_consultation(consultation, user=request.user)
-    except ValidationError as error:
-        messages.error(request, _format_error(error))
-        return redirect("web:consultation-detail", pk=consultation.pk)
-    messages.success(
+    form = ConsultationBillingForm(request.POST or None, consultation=consultation)
+    if request.method == "POST" and form.is_valid():
+        issue = request.POST.get("emit") == "1"
+        try:
+            invoice = bill_consultation(
+                consultation,
+                fee_act=form.cleaned_data.get("fee_act"),
+                item_keys=form.cleaned_data["items"],
+                medicines=form.medicines(),
+                issue=issue,
+                user=request.user,
+            )
+        except ValidationError as error:
+            messages.error(request, _format_error(error))
+        else:
+            message = (
+                _("Facture %(reference)s émise.")
+                if issue
+                else _(
+                    "Facture %(reference)s préparée en brouillon : "
+                    "vérifiez-la puis émettez-la."
+                )
+            )
+            messages.success(request, message % {"reference": invoice.reference})
+            return redirect("web:invoice-detail", pk=invoice.pk)
+    return render(
         request,
-        _("Facture %(reference)s préparée en brouillon : vérifiez-la puis émettez-la.")
-        % {"reference": invoice.reference},
+        "billing/consultation_billing.html",
+        {
+            "form": form,
+            "consultation": consultation,
+            "invoices": consultation.invoices.all(),
+        },
     )
-    return redirect("web:invoice-detail", pk=invoice.pk)
 
 
 @login_required

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Aucune clinique" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header"><h1>{% translate "Aucune clinique accessible" %}</h1></header>
+<section class="card form-narrow">
+    <p>{% translate "Votre compte fonctionne, mais il n'est rattaché à aucune clinique active." %}</p>
+    <p class="muted">{% translate "Demandez à l'administrateur de la plateforme de vous ouvrir un accès." %}</p>
+    <form method="post" action="{% url 'web:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn">{% translate "Déconnexion" %}</button>
+    </form>
+</section>
+{% endblock %}

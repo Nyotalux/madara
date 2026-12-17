@@ -59,10 +59,15 @@
     </fieldset>
 
     <div class="form-actions">
-        <button type="submit" class="btn btn--primary">{% translate "Enregistrer l'ordonnance" %}</button>
+        <button type="submit" class="btn btn--primary" name="print" value="1">{% translate "Enregistrer et imprimer" %}</button>
+        <button type="submit" class="btn">{% translate "Enregistrer l'ordonnance" %}</button>
         <a class="btn" href="{{ cancel_url }}">{% translate "Annuler" %}</a>
     </div>
 </form>
+
+<datalist id="medicaments-stock">
+    {% for medicine in medicines %}<option value="{{ medicine.name }}"></option>{% endfor %}
+</datalist>
 
 <template id="prescription-item-template">
     <div class="form-grid form-grid--3 prescription-item">

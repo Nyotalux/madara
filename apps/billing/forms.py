@@ -8,9 +8,13 @@ from django import forms
 from django.forms import formset_factory, modelformset_factory
 from django.utils.translation import gettext_lazy as _
 
+from apps.catalog.services import active_acts
 from apps.consultations.models import Consultation
+from apps.inventory.models import Product
+from apps.inventory.services import sellable_products
 from apps.patients.models import Patient
 
+from . import services
 from .models import Invoice, InvoiceLine, Payment
 
 
@@ -101,6 +105,119 @@ class InvoiceLineForm(forms.Form):
 
 
 InvoiceLineFormSet = formset_factory(InvoiceLineForm, extra=5, can_delete=False)
+
+
+def _product_label(product) -> str:
+    return _("%(name)s — %(price)s (stock : %(stock)s)") % {
+        "name": product.name,
+        "price": f"{product.sale_price:.2f}",
+        "stock": f"{product.stock_quantity.normalize():f}",
+    }
+
+
+class ProductLineForm(forms.Form):
+    """Médicament ou article du stock, vendu à son prix de vente."""
+
+    product = forms.ModelChoiceField(
+        label=_("Article"), queryset=Product.objects.none(), required=False
+    )
+    quantity = forms.DecimalField(
+        label=_("Qté"),
+        min_value=Decimal("0.01"),
+        max_digits=6,
+        decimal_places=2,
+        initial=Decimal("1"),
+        required=False,
+        localize=True,
+    )
+
+    def __init__(self, *args, products=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if products is not None:
+            self.fields["product"].queryset = products
+        self.fields["product"].label_from_instance = _product_label
+
+
+ProductLineFormSet = formset_factory(ProductLineForm, extra=3, can_delete=False)
+
+
+class ConsultationBillingForm(forms.Form):
+    """Ce qu'on facture d'une consultation : tarif, actes, examens, médicaments."""
+
+    fee_act = forms.ModelChoiceField(
+        label=_("Tarif de consultation"), queryset=None, required=False
+    )
+    items = forms.MultipleChoiceField(
+        label=_("Actes et examens"),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, consultation, **kwargs):
+        super().__init__(*args, **kwargs)
+        clinic = consultation.clinic
+        self.fee_recorded = services.has_consultation_fee(consultation)
+        if self.fee_recorded:
+            del self.fields["fee_act"]
+        else:
+            fees = active_acts(clinic).filter(category="CONSULTATION", price__gt=0)
+            field = self.fields["fee_act"]
+            field.queryset = fees
+            field.empty_label = _("Ne pas facturer la consultation")
+            field.label_from_instance = lambda act: f"{act.name} — {act.price:.2f}"
+            field.initial = fees.first()
+
+        billable = services.billable_items_for_consultation(consultation)
+        self.fields["items"].choices = [
+            (services.item_key(item), _billable_label(item)) for item in billable
+        ]
+        self.fields["items"].initial = [services.item_key(item) for item in billable]
+
+        products = sellable_products(clinic)
+        by_name = {product.name.casefold(): product for product in products}
+        self.prescribed = list(services.unbilled_prescription_items(consultation))
+        for item in self.prescribed:
+            product = forms.ModelChoiceField(
+                label=_("Article du stock"),
+                queryset=products,
+                required=False,
+                empty_label=_("Ne pas facturer"),
+                initial=by_name.get(item.medication.strip().casefold()),
+            )
+            product.label_from_instance = _product_label
+            self.fields[f"product_{item.pk}"] = product
+            self.fields[f"quantity_{item.pk}"] = forms.DecimalField(
+                label=_("Qté"),
+                min_value=Decimal("0.01"),
+                max_digits=6,
+                decimal_places=2,
+                initial=Decimal("1"),
+                required=False,
+                localize=True,
+            )
+
+    def medicine_rows(self):
+        """Lignes d'ordonnance avec leurs deux champs, pour le gabarit."""
+        for item in self.prescribed:
+            yield item, self[f"product_{item.pk}"], self[f"quantity_{item.pk}"]
+
+    def medicines(self) -> list[dict]:
+        return [
+            {
+                "item": item,
+                "product": self.cleaned_data[f"product_{item.pk}"],
+                "quantity": self.cleaned_data.get(f"quantity_{item.pk}") or 1,
+            }
+            for item in self.prescribed
+            if self.cleaned_data.get(f"product_{item.pk}")
+        ]
+
+
+def _billable_label(item) -> str:
+    lines = services._lines_for(item)
+    total = sum(Decimal(line["quantity"]) * line["unit_price"] for line in lines)
+    return f"{', '.join(line['label'] for line in lines)} — {total:.2f}"
+
 
 #: Édition d'un brouillon : mêmes lignes, attachées à la facture.
 InvoiceLineModelFormSet = modelformset_factory(

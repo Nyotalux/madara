@@ -5,53 +5,52 @@
 
 {% block content %}
 {% include "includes/print_bar.html" %}
-<article class="card print-sheet">
+{% with profile=prescription.practitioner.practitioner_profile patient=prescription.patient %}
+<article class="card print-sheet rx">
     <header class="card__header">
         <div>
+            {% if clinic.logo %}<img class="rx__logo" src="{{ clinic.logo.url }}" alt="">{% endif %}
             <h1>{{ clinic.name }}</h1>
             <p class="muted small">
                 {{ clinic.address }}{% if clinic.city %} — {{ clinic.city }}{% endif %}
-                {% if clinic.display_phone %} · {{ clinic.display_phone }}{% endif %}
+                {% if clinic.display_phone %}<br>{% translate "Tél." %} {{ clinic.display_phone }}{% endif %}
             </p>
         </div>
-        <div class="muted small">
-            {% translate "Édition le" %} {% now "d/m/Y H:i" %}<br>
-            <span class="mono">{{ prescription.reference }}</span>
+        <div class="rx__prescriber">
+            <strong>{{ prescription.practitioner_name }}</strong>
+            {% if profile.specialty %}<br>{{ profile.specialty.name }}{% endif %}
+            {% if profile.license_number %}<br><span class="muted small">{% translate "N° de licence" %} {{ profile.license_number }}</span>{% endif %}
         </div>
     </header>
 
-    <h2>{% translate "Ordonnance" %}</h2>
-    <p class="muted">
-        <strong>{{ prescription.patient.display_name }}</strong>
-        {% if prescription.patient.birth_date %}· {{ prescription.patient.birth_date|date:"d/m/Y" }} ({{ prescription.patient.age_label }}){% endif %}
-        · {% translate "établie le" %} {{ prescription.issued_at|date:"d/m/Y" }}
+    <div class="rx__title">
+        <h2>{% translate "Ordonnance" %}</h2>
+        <p class="muted small"><span class="mono">{{ prescription.reference }}</span> · {% translate "établie le" %} {{ prescription.issued_at|date:"d/m/Y" }}</p>
+    </div>
+
+    <p class="rx__patient">
+        {% translate "Patient" %} : <strong>{{ patient.display_name }}</strong>
+        {% if patient.birth_date %}<br>{% translate "Date de naissance" %} : {{ patient.birth_date|date:"d/m/Y" }} ({{ patient.age_label }}){% endif %}
     </p>
 
-    <ol class="list">
+    <ol class="rx__items">
         {% for item in items %}
-            <li class="list__item">
-                <span>
-                    <strong>{{ forloop.counter }}. {{ item.medication }}</strong>
-                    {% if item.dosage %} — {{ item.dosage }}{% endif %}
-                </span>
-                {% if item.frequency or item.duration %}
-                    <span class="muted">
-                        {% if item.frequency %}{{ item.frequency }}{% endif %}
-                        {% if item.duration %}· {{ item.duration }}{% endif %}
-                    </span>
+            <li>
+                <strong>{{ item.medication }}</strong>
+                {% if item.dosage or item.frequency or item.duration %}
+                    <div>{{ item.dosage }}{% if item.dosage and item.frequency %}, {% endif %}{{ item.frequency }}{% if item.duration %}{% if item.dosage or item.frequency %} — {% endif %}{% translate "durée" %} : {{ item.duration }}{% endif %}</div>
                 {% endif %}
-                {% if item.instructions %}<span class="muted small">{{ item.instructions }}</span>{% endif %}
+                {% if item.instructions %}<div class="muted">{{ item.instructions }}</div>{% endif %}
             </li>
-        {% empty %}
-            <li class="empty">{% translate "Aucune ligne d'ordonnance." %}</li>
         {% endfor %}
     </ol>
+    {% if not items %}<p class="empty">{% translate "Aucune ligne d'ordonnance." %}</p>{% endif %}
 
-    {% if prescription.notes %}
-        <p class="muted small">{{ prescription.notes|linebreaksbr }}</p>
-    {% endif %}
+    {% if prescription.notes %}<p class="rx__notes">{{ prescription.notes|linebreaksbr }}</p>{% endif %}
 
-    <h3>{% translate "Visa du prescripteur" %}</h3>
-    <p>{{ prescription.practitioner_name }}</p>
+    <div class="rx__signature">
+        <p>{% translate "Signature et cachet du prescripteur" %}</p>
+    </div>
 </article>
+{% endwith %}
 {% endblock %}

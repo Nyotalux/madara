@@ -185,6 +185,11 @@ class User(AbstractUser):
         default=False,
         help_text=_("Accès à toutes les cliniques et à la configuration globale."),
     )
+    must_change_password = models.BooleanField(
+        _("mot de passe temporaire"),
+        default=False,
+        help_text=_("L'utilisateur doit choisir un mot de passe à sa connexion."),
+    )
     notification_email = models.EmailField(_("e-mail de notification"), blank=True)
 
     USERNAME_FIELD = "email"
@@ -233,6 +238,13 @@ class User(AbstractUser):
             .distinct()
             .order_by("name")
         )
+
+    @property
+    def accessible_clinics(self):
+        """Cliniques ouvrables : toutes pour un administrateur plateforme."""
+        if self.is_platform_staff:
+            return Clinic.objects.filter(is_active=True).order_by("name")
+        return self.clinics
 
     @property
     def active_membership(self):

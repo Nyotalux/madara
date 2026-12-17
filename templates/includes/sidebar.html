@@ -12,9 +12,24 @@
     </div>
 
     <nav class="sidebar__nav">
+        {% if user.is_platform_staff %}
+            <p class="nav-section">{% translate "Plateforme" %}</p>
+            <a href="{% url 'web:platform-home' %}" class="nav-link{% if name == 'platform-home' %} is-active{% endif %}" title="Vue d'ensemble">
+                <svg class="icon"><use href="#i-dashboard"></use></svg><span>{% translate "Vue d'ensemble" %}</span>
+            </a>
+            <a href="{% url 'web:platform-users' %}" class="nav-link{% if 'platform-user' in name %} is-active{% endif %}" title="{% translate 'Comptes' %}">
+                <svg class="icon"><use href="#i-key"></use></svg><span>{% translate "Comptes" %}</span>
+            </a>
+            <a href="{% url 'web:platform-clinics' %}" class="nav-link{% if 'platform-clinic' in name %} is-active{% endif %}" title="{% translate 'Cliniques' %}">
+                <svg class="icon"><use href="#i-building"></use></svg><span>{% translate "Cliniques" %}</span>
+            </a>
+        {% endif %}
+
+        {% if current_clinic %}
         <a href="{% url 'web:dashboard' %}" class="nav-link{% if name == 'dashboard' %} is-active{% endif %}" title="{% translate 'Tableau de bord' %}">
             <svg class="icon"><use href="#i-dashboard"></use></svg><span>{% translate "Tableau de bord" %}</span>
         </a>
+        {% endif %}
 
         {% if current_clinic %}
             {% if role != 'ACCOUNTANT' %}
@@ -25,8 +40,11 @@
                 <a href="{% url 'web:agenda' %}" class="nav-link{% if 'agenda' in name or 'appointment' in name or 'waiting' in name %} is-active{% endif %}" title="{% translate 'Rendez-vous' %}">
                     <svg class="icon"><use href="#i-calendar"></use></svg><span>{% translate "Rendez-vous" %}</span>
                 </a>
-                <a href="{% url 'web:consultation-list' %}" class="nav-link{% if 'consultation' in name or 'prescription' in name %} is-active{% endif %}" title="{% translate 'Consultations' %}">
+                <a href="{% url 'web:consultation-list' %}" class="nav-link{% if 'consultation' in name and 'invoice' not in name %} is-active{% endif %}" title="{% translate 'Consultations' %}">
                     <svg class="icon"><use href="#i-stethoscope"></use></svg><span>{% translate "Consultations" %}</span>
+                </a>
+                <a href="{% url 'web:prescription-list' %}" class="nav-link{% if 'prescription' in name %} is-active{% endif %}" title="{% translate 'Ordonnances' %}">
+                    <svg class="icon"><use href="#i-pill"></use></svg><span>{% translate "Ordonnances" %}</span>
                 </a>
                 <a href="{% url 'web:lab-request-list' %}" class="nav-link{% if 'lab-request' in name %} is-active{% endif %}" title="{% translate 'Laboratoire' %}">
                     <svg class="icon"><use href="#i-flask"></use></svg><span>{% translate "Laboratoire" %}</span>
@@ -38,7 +56,7 @@
 
             <p class="nav-section">{% translate "Gestion" %}</p>
             {% if role != 'DOCTOR' and role != 'NURSE' %}
-                <a href="{% url 'web:invoice-list' %}" class="nav-link{% if 'invoice' in name or 'payment' in name %} is-active{% endif %}" title="{% translate 'Facturation' %}">
+                <a href="{% url 'web:invoice-list' %}" class="nav-link{% if 'invoice' in name or 'payment' in name or 'billing' in name %} is-active{% endif %}" title="{% translate 'Facturation' %}">
                     <svg class="icon"><use href="#i-receipt"></use></svg><span>{% translate "Facturation" %}</span>
                 </a>
             {% endif %}

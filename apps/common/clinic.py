@@ -45,7 +45,11 @@ def resolve_clinic(request, user):
         return clinic
 
     session_clinic_id = _session_get(request, CLINIC_SESSION_KEY)
-    if session_clinic_id:
+    if session_clinic_id and user.is_platform_staff:
+        clinic = Clinic.objects.filter(pk=session_clinic_id, is_active=True).first()
+        if clinic is not None:
+            return clinic
+    elif session_clinic_id:
         membership = (
             user.memberships.filter(
                 clinic_id=session_clinic_id, is_active=True, clinic__is_active=True

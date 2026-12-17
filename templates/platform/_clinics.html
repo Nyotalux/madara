@@ -1,0 +1,38 @@
+{% load i18n %}
+<table class="table">
+    <thead>
+        <tr>
+            <th>{% translate "Clinique" %}</th>
+            <th class="num">{% translate "Personnel" %}</th>
+            <th class="num">{% translate "Patients" %}</th>
+            <th>{% translate "État" %}</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for clinic in clinics %}
+            <tr{% if not clinic.is_active %} class="is-archived"{% endif %}>
+                <td>
+                    <a href="{% url 'web:platform-clinic-edit' clinic.pk %}">{{ clinic.name }}</a>
+                    <div class="muted small">{{ clinic.city|default:"—" }}</div>
+                </td>
+                <td class="num">{{ clinic.staff_total }}</td>
+                <td class="num">{{ clinic.patient_total }}</td>
+                <td>
+                    {% if clinic.is_active %}<span class="badge badge--ok">{% translate "Active" %}</span>
+                    {% else %}<span class="badge badge--muted">{% translate "Désactivée" %}</span>{% endif %}
+                </td>
+                <td class="table__actions">
+                    {% if clinic.is_active %}
+                        <form method="post" action="{% url 'web:platform-clinic-open' clinic.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--secondary btn--sm">{% translate "Ouvrir" %}</button>
+                        </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5" class="muted">{% translate "Aucune clinique." %}</td></tr>
+        {% endfor %}
+    </tbody>
+</table>

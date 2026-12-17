@@ -1,0 +1,4 @@
+{% load i18n %}
+{% if not account.is_active %}<span class="badge badge--muted">{% translate "Désactivé" %}</span>
+{% elif account.must_change_password %}<span class="badge badge--warn">{% translate "Mot de passe temporaire" %}</span>
+{% else %}<span class="badge badge--ok">{% translate "Actif" %}</span>{% endif %}

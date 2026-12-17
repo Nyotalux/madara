@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Cliniques" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Cliniques" %}</h1>
+        <p class="muted">{% translate "« Ouvrir » vous fait travailler dans la clinique choisie." %}</p>
+    </div>
+    <a class="btn btn--primary" href="{% url 'web:platform-clinic-create' %}">{% translate "Nouvelle clinique" %}</a>
+</header>
+{% include "platform/_clinics.html" %}
+{% endblock %}

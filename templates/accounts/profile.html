@@ -8,7 +8,12 @@
     <h1>{% translate "Mon profil" %}</h1>
 </header>
 
+{% if user.must_change_password %}
+    <div class="alert alert--warn">{% translate "Votre mot de passe est temporaire : choisissez le vôtre pour continuer." %}</div>
+{% endif %}
+
 <section class="grid grid--2">
+    {% if not user.must_change_password %}
     <form method="post" enctype="multipart/form-data" class="card form-grid" novalidate>
         {% csrf_token %}
         <h2>{% translate "Informations" %}</h2>
@@ -25,6 +30,7 @@
             <button type="submit" class="btn btn--primary">{% translate "Enregistrer" %}</button>
         </div>
     </form>
+    {% endif %}
 
     <form method="post" action="{% url 'web:change-password' %}" class="card form-grid" novalidate>
         {% csrf_token %}

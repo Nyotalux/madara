@@ -432,7 +432,8 @@ def test_consultation_act_add_and_invoice_via_web(client, team, patient, catalog
 
     client.force_login(team["reception"])
     response = client.post(
-        reverse("web:invoice-from-consultation", args=[consultation.pk])
+        reverse("web:invoice-from-consultation", args=[consultation.pk]),
+        {"items": [f"consultationact-{consultation.acts.get().pk}"]},
     )
     invoice = Invoice.objects.get(consultation=consultation)
     assert response.url == reverse("web:invoice-detail", args=[invoice.pk])

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Ordonnances" %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% translate "Ordonnances" %}</h1>
+        <p class="muted">{{ current_clinic.name }} — {% blocktranslate count counter=paginator.count %}1 ordonnance{% plural %}{{ counter }} ordonnances{% endblocktranslate %}</p>
+    </div>
+</header>
+
+<form method="get" class="filters-filters" role="search">
+    <div class="filters-grid">
+        <div class="field field--full">
+            <label for="id_q">{% translate "Recherche" %}</label>
+            <input type="search" name="q" id="id_q" value="{{ needle }}" placeholder="{% translate 'Patient, référence ou médicament…' %}">
+        </div>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn--primary">{% translate "Filtrer" %}</button></div>
+</form>
+
+{% if prescriptions %}
+    <table class="table">
+        <thead><tr><th>{% translate "Ordonnance" %}</th><th>{% translate "Patient" %}</th><th>{% translate "Prescripteur" %}</th><th>{% translate "Médicaments" %}</th><th></th></tr></thead>
+        <tbody>
+            {% for prescription in prescriptions %}
+                <tr>
+                    <td><a class="mono" href="{% url 'web:consultation-detail' prescription.consultation_id %}">{{ prescription.reference }}</a>
+                        <div class="muted small">{{ prescription.issued_at|date:"d/m/Y" }}</div></td>
+                    <td>{{ prescription.patient_name }}</td>
+                    <td>{{ prescription.practitioner_name }}</td>
+                    <td>{% for item in prescription.items.all %}{{ item.medication }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                    <td class="table__actions"><a class="btn btn--secondary btn--sm" href="{% url 'web:prescription-print' prescription.pk %}" target="_blank" rel="noopener">{% translate "Imprimer" %}</a></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+{% else %}
+    <p class="empty empty--block">{% translate "Aucune ordonnance." %}</p>
+{% endif %}
+{% endblock %}

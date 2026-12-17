@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0f766e">
+    <meta name="theme-color" content="#eef0f8">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
     <script>
@@ -46,13 +46,14 @@
             {% endif %}
 
             <div class="topbar__right">
-                {% if available_clinics|length > 1 %}
+                {% if available_clinics|length > 1 or user.is_platform_staff and available_clinics %}
                     <form method="post" action="{% url 'web:switch-clinic' %}" class="clinic-switch">
                         {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <input type="hidden" name="next" value="{% if current_clinic %}{{ request.get_full_path }}{% else %}{% url 'web:dashboard' %}{% endif %}">
                         <svg class="icon" aria-hidden="true"><use href="#i-building"></use></svg>
                         <label class="visually-hidden" for="clinic-select">{% translate "Clinique" %}</label>
                         <select name="clinic" id="clinic-select" onchange="this.form.submit()">
+                            {% if not current_clinic %}<option value="" selected disabled>{% translate "Choisir une clinique" %}</option>{% endif %}
                             {% for clinic in available_clinics %}
                                 <option value="{{ clinic.pk }}" {% if clinic == current_clinic %}selected{% endif %}>{{ clinic.name }}</option>
                             {% endfor %}

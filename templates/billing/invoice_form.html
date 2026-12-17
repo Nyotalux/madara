@@ -35,7 +35,26 @@
         </p>
     </div>
 
+    {% if not editing %}
+    {% if has_products %}
+        <h2>{% translate "Médicaments et articles du stock" %}</h2>
+        {{ product_formset.management_form }}
+        <table class="table table--inputs">
+            <thead><tr><th>{% translate "Article" %}</th><th class="col-sm">{% translate "Qté" %}</th></tr></thead>
+            <tbody>
+                {% for subform in product_formset %}
+                    <tr>
+                        <td>{{ subform.product }}{% if subform.product.errors %}<span class="error">{{ subform.product.errors.0 }}</span>{% endif %}</td>
+                        <td>{{ subform.quantity }}{% if subform.quantity.errors %}<span class="error">{{ subform.quantity.errors.0 }}</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="muted">{% translate "Facturés au prix de vente ; le stock est diminué à l'émission." %}</p>
+    {% endif %}
+
     <h2>{% translate "Prestations" %}</h2>
+    {{ formset.management_form }}
     {% if formset.non_form_errors %}<span class="error">{{ formset.non_form_errors.0 }}</span>{% endif %}
     <table class="table table--inputs" id="lignes-facture">
         <thead>
@@ -73,6 +92,7 @@
             if (option && price && !price.value) { price.value = option.dataset.price; }
         });
         </script>
+    {% endif %}
     {% endif %}
 
     <p class="field field--full">

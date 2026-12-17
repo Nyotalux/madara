@@ -9,7 +9,10 @@
         <h1>{% translate "Facturation" %}</h1>
         <p class="muted">{{ current_clinic.name }} — {% blocktranslate count counter=result_count %}1 facture{% plural %}{{ counter }} factures{% endblocktranslate %}</p>
     </div>
-    <a class="btn btn--primary" href="{% url 'web:invoice-create' %}">{% translate "Nouvelle facture" %}</a>
+    <div class="page__actions">
+        <a class="btn btn--ghost" href="{% url 'web:billing-pending' %}">{% translate "Consultations à facturer" %}</a>
+        <a class="btn btn--primary" href="{% url 'web:invoice-create' %}">{% translate "Nouvelle facture" %}</a>
+    </div>
 </header>
 
 <section class="grid grid--4">

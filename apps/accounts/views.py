@@ -46,7 +46,12 @@ class MadaraLoginView(LoginView):
             clinic = membership.clinic if membership is not None else None
         if clinic is not None:
             self.request.session[CLINIC_SESSION_KEY] = clinic.pk
-        return HttpResponseRedirect(self.get_redirect_url() or reverse("web:dashboard"))
+        home = (
+            "web:platform-home"
+            if self.request.user.is_platform_staff
+            else "web:dashboard"
+        )
+        return HttpResponseRedirect(self.get_redirect_url() or reverse(home))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -72,7 +77,7 @@ def switch_clinic(request):
         return redirect("web:dashboard")
 
     clinic_id = request.POST.get("clinic")
-    clinic = get_object_or_404(request.user.clinics, pk=clinic_id)
+    clinic = get_object_or_404(request.user.accessible_clinics, pk=clinic_id)
     request.session[CLINIC_SESSION_KEY] = clinic.pk
     messages.success(request, _("Clinique active : %(clinic)s") % {"clinic": clinic})
     return redirect(request.POST.get("next") or reverse("web:dashboard"))
@@ -130,7 +135,15 @@ def change_password(request):
     form = _password_form(
         request.user, request.POST if request.method == "POST" else None
     )
+    if form.is_valid() and (
+        request.user.must_change_password
+        and form.cleaned_data["new_password1"] == form.cleaned_data["old_password"]
+    ):
+        form.add_error(
+            "new_password1", _("Choisissez un mot de passe différent du temporaire.")
+        )
     if form.is_valid():
+        form.user.must_change_password = False
         user = form.save()
         update_session_auth_hash(request, user)
         messages.success(request, _("Mot de passe modifié."))

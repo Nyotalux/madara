@@ -232,6 +232,15 @@ class InvoiceLine(models.Model):
         on_delete=models.CASCADE,
         related_name="lines",
     )
+    product = models.ForeignKey(
+        "inventory.Product",
+        verbose_name=_("produit"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invoice_lines",
+        help_text=_("Article du stock, sorti à l'émission de la facture."),
+    )
     label = models.CharField(_("prestation"), max_length=160)
     quantity = models.DecimalField(
         _("quantité"), max_digits=6, decimal_places=2, default=Decimal("1")

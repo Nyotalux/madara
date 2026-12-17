@@ -471,6 +471,15 @@ class PrescriptionItem(models.Model):
     frequency = models.CharField(_("fréquence"), max_length=120, blank=True)
     duration = models.CharField(_("durée"), max_length=80, blank=True)
     instructions = models.CharField(_("consignes"), max_length=255, blank=True)
+    invoice = models.ForeignKey(
+        "billing.Invoice",
+        verbose_name=_("facture"),
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     class Meta:
         verbose_name = _("ligne d'ordonnance")
@@ -479,6 +488,10 @@ class PrescriptionItem(models.Model):
 
     def __str__(self):
         return self.medication
+
+    @property
+    def is_invoiced(self) -> bool:
+        return bool(self.invoice_id) and self.invoice.status != "CANCELLED"
 
 
 class ConsultationAct(models.Model):

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% if clinic %}{{ clinic.name }}{% else %}{% translate "Nouvelle clinique" %}{% endif %} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{% if clinic %}{{ clinic.name }}{% else %}{% translate "Nouvelle clinique" %}{% endif %}</h1>
+        <p class="muted">{% translate "Le nom, l'adresse, le téléphone et le logo figurent en tête des ordonnances." %}</p>
+    </div>
+</header>
+<form method="post" enctype="multipart/form-data" class="form-card" novalidate>
+    {% csrf_token %}
+    <div class="form-grid">
+        {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% translate "Enregistrer" %}</button>
+        <a class="btn btn--ghost" href="{% url 'web:platform-clinics' %}">{% translate "Annuler" %}</a>
+    </div>
+</form>
+{% endblock %}

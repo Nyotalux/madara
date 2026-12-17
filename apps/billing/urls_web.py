@@ -8,6 +8,7 @@ from . import views
 
 urlpatterns = [
     path("factures/", views.invoice_list, name="invoice-list"),
+    path("factures/a-facturer/", views.billing_pending, name="billing-pending"),
     path("factures/nouveau/", views.invoice_create, name="invoice-create"),
     path(
         "factures/depuis-consultation/<int:pk>/",

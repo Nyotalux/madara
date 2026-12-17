@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ account.full_name }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<header class="page__header">
+    <div>
+        <h1>{{ account.full_name }}</h1>
+        <p class="muted">{{ account.email }} {% include "platform/_user_state.html" %}
+            {% if account.is_platform_staff %}<span class="badge badge--in-progress">{% translate "Superadmin" %}</span>{% endif %}</p>
+    </div>
+    <div class="page__actions">
+        {% if is_self %}
+            <a class="btn btn--primary" href="{% url 'web:profile' %}">{% translate "Changer mon mot de passe" %}</a>
+        {% else %}
+            <form method="post" action="{% url 'web:platform-user-toggle' account.pk %}">
+                {% csrf_token %}
+                <button type="submit" name="active" value="{% if account.is_active %}0{% else %}1{% endif %}"
+                        class="btn{% if account.is_active %} btn--danger{% endif %}">{% if account.is_active %}{% translate "Désactiver" %}{% else %}{% translate "Réactiver" %}{% endif %}</button>
+            </form>
+            <a class="btn btn--primary" href="{% url 'web:platform-user-reset' account.pk %}">{% translate "Réinitialiser le mot de passe" %}</a>
+        {% endif %}
+    </div>
+</header>
+
+<div class="detail-grid">
+    <div>
+        <form method="post" class="card" novalidate>
+            {% csrf_token %}
+            <h2>{% translate "Identité" %}</h2>
+            <div class="form-grid">
+                {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+            </div>
+            <div class="form-actions"><button type="submit" class="btn btn--primary">{% translate "Enregistrer" %}</button></div>
+        </form>
+
+        <section class="card" id="acces">
+            <h2>{% translate "Accès aux cliniques" %}</h2>
+            {% for membership, access_form in memberships %}
+                <form method="post" action="{% url 'web:platform-access-update' account.pk membership.pk %}" class="access" novalidate>
+                    {% csrf_token %}
+                    <p class="access__title"><strong>{{ membership.clinic.name }}</strong>
+                        {% if not membership.is_active %}<span class="badge badge--muted">{% translate "Suspendu" %}</span>{% endif %}</p>
+                    <div class="form-grid form-grid--3">
+                        {% for field in access_form %}{% include "includes/field.html" %}{% endfor %}
+                    </div>
+                    <button type="submit" class="btn btn--sm">{% translate "Enregistrer cet accès" %}</button>
+                </form>
+            {% empty %}
+                <p class="empty">{% translate "Aucun accès à une clinique." %}</p>
+            {% endfor %}
+        </section>
+
+        {% if access.clinic.field.queryset.exists or access.errors %}
+            <form method="post" action="{% url 'web:platform-access-add' account.pk %}" class="card" novalidate>
+                {% csrf_token %}
+                <h2>{% translate "Ajouter un accès" %}</h2>
+                <div class="form-grid">
+                    {% for field in access %}{% include "includes/field.html" %}{% endfor %}
+                </div>
+                <div class="form-actions"><button type="submit" class="btn">{% translate "Ajouter" %}</button></div>
+            </form>
+        {% endif %}
+    </div>
+
+    <section class="card">
+        <h2>{% translate "Historique" %}</h2>
+        <dl class="details">
+            <dt>{% translate "Créé le" %}</dt><dd>{{ account.date_joined|date:"d/m/Y" }}</dd>
+            <dt>{% translate "Dernière connexion" %}</dt><dd>{{ account.last_login|date:"d/m/Y H:i"|default:"Jamais" }}</dd>
+        </dl>
+        <ul class="list">
+            {% for entry in history %}
+                <li class="list__item">
+                    <span>{{ entry.get_change_message }}
+                        <span class="muted small">{{ entry.action_time|date:"d/m/Y H:i" }} — {{ entry.user.full_name }}</span></span>
+                </li>
+            {% empty %}
+                <li class="empty">{% translate "Aucune action enregistrée." %}</li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

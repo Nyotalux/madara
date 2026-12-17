@@ -31,11 +31,7 @@
             {{ form.last_name }}
             {% for error in form.last_name.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
         </div>
-        <div class="field">
-            <label for="{{ form.password.id_for_label }}">{% translate "Mot de passe" %}</label>
-            {{ form.password }}
-            {% for error in form.password.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
-        </div>
+        {% if form.password %}{% include "includes/field.html" with field=form.password %}{% endif %}
     </fieldset>
 
     <fieldset>
