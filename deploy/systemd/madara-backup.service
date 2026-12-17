@@ -1,0 +1,6 @@
+[Unit]
+Description=Madara - sauvegarde de la base et des fichiers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/madara-backup

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# manage.py avec le compte et les réglages de production.
+set -euo pipefail
+cd /srv/madara/app
+exec runuser -u madara -- env HOME=/srv/madara DJANGO_SETTINGS_MODULE=config.settings.prod \
+    /srv/madara/venv/bin/python manage.py "$@"

@@ -1,0 +1,23 @@
+[Unit]
+Description=Madara - rappels et taches planifiees
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=madara
+Group=www-data
+WorkingDirectory=/srv/madara/app
+Environment=DJANGO_SETTINGS_MODULE=config.settings.prod
+StateDirectory=madara
+# Un seul exemplaire : -B inclut le planificateur.
+ExecStart=/srv/madara/venv/bin/celery -A config worker -B -s /var/lib/madara/celerybeat-schedule --concurrency 2 --loglevel info
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/madara
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,23 @@
+[Unit]
+Description=Madara - site et API
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=madara
+Group=www-data
+WorkingDirectory=/srv/madara/app
+Environment=DJANGO_SETTINGS_MODULE=config.settings.prod
+RuntimeDirectory=madara
+RuntimeDirectoryMode=0750
+ExecStart=/srv/madara/venv/bin/gunicorn config.wsgi --bind unix:/run/madara/web.sock --workers 3 --timeout 120
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/madara
+
+[Install]
+WantedBy=multi-user.target

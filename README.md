@@ -49,6 +49,25 @@ celery -A config beat -l info            # planificateur des rappels (jalon 5, o
 | `/api/v1/docs/` | documentation OpenAPI (Swagger UI) |
 | `/api/v1/schema/` | schéma OpenAPI |
 
+### Mise en production (VPS Ubuntu)
+
+Le nom de domaine doit d'abord pointer vers le serveur. Puis, en root :
+
+```bash
+git clone https://github.com/Nyotalux/madara.git /srv/madara/app
+bash /srv/madara/app/deploy/install.sh med.lmrlumiere.io
+certbot --nginx -d med.lmrlumiere.io --redirect
+madara-manage createsuperuser
+```
+
+- **Mettre à jour** : `bash /srv/madara/app/deploy/update.sh` (sauvegarde d'abord).
+- **Réglages** (SMTP, WhatsApp, fuseau) : `/srv/madara/app/.env`, puis
+  `systemctl restart madara-web madara-worker`.
+- **Journaux** : `journalctl -u madara-web -u madara-worker -f`.
+- **Sauvegardes** : chaque nuit dans `/var/backups/madara`, 14 jours gardés. Elles
+  sont sur le même serveur : en copier une ailleurs régulièrement.
+- Ne pas lancer `seed_demo` en production : son mot de passe est public.
+
 ## 4. Variables d'environnement
 
 Tout est piloté par `.env` (voir `.env.example`) :
